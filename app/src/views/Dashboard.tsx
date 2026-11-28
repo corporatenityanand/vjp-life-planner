@@ -2,18 +2,18 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { S, update, useStore, toast } from "@/lib/store";
 import { MILESTONES, setDone, topOf } from "@/lib/model";
-import { addDays, DOWL, MONL, dur, durText, fmtDay, hm, pad, timeToMin, todayStr, ymd } from "@/lib/date";
+import { addDays, DOWL, MONL, fmtDay, hm, pad, timeToMin, todayStr, ymd } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { CompanyBadge } from "@/components/bits";
 import { setUI } from "@/components/ui-state";
-import { reasonsOf, stats } from "@/views/Quit";
-import { AlarmClock, ArrowRight, Camera, Clock3, Play, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import { stats } from "@/views/Quit";
+import { AlarmClock, ArrowRight, Camera, Clock3, Play, Smartphone, Sparkles } from "lucide-react";
 
 /* Dashboard: the "am I in flow?" screen. A big clock (time blindness), the day's remaining hours, what's on now and next,
-   Top 3, focus minutes, quit streaks with a reason to stay clean, and body tiles that later threads fill from Apple Health,
+   Top 3, focus minutes, private streak rings (no habit names), and body tiles that later threads fill from Apple Health,
    Screen Time and the morning selfie. */
 
 const useNow = () => { const [n, setN] = React.useState(() => new Date()); React.useEffect(() => { const i = setInterval(() => setN(new Date()), 1000); return () => clearInterval(i); }, []); return n; };
@@ -90,29 +90,30 @@ function FocusCard() {
     </Card>);
 }
 
-function StreakTile({ v, now }: { v: any; now: Date }) {
-  const st = stats(v);
-  const R = reasonsOf(v);
-  if (!st) return <a href="#quit" className="flex flex-col justify-between rounded-xl border border-dashed p-4 text-sm text-muted-foreground hover:bg-accent"><b className="text-foreground">{v.name}</b>Set your quit date to start the clock <ArrowRight className="mt-1 h-4 w-4" /></a>;
-  const x = dur(st.cur), nx = MILESTONES.find((m) => m * 864e5 > st.cur), prev = [...MILESTONES].reverse().find((m) => m * 864e5 <= st.cur) || 0;
-  const pctv = nx ? ((st.cur - prev * 864e5) / ((nx - prev) * 864e5)) * 100 : 100;
-  const reason = R.length ? R[Math.floor(now.getTime() / 30000) % R.length] : null; // a new reason every 30 s
-  const quitDay = ymd(new Date(v.quitAt)), t = todayStr();
-  // ring: progress to the next milestone
-  const C = 2 * Math.PI * 26;
+/* Private streak rings, Apple Fitness style: one concentric ring per habit, no names or reasons on screen.
+   Each ring closes at the habit's next milestone (1, 3, 7, 14, 30... days); the legend shows only colour and days. */
+const RING_COLORS = ["#fa114f", "#7ed321", "#12c6d6", "#ff9f0a", "#a259ff", "#ff5e3a"];
+function StreakRings({ vices, now }: { vices: any[]; now: Date }) {
+  void now; // re-render every second with the clock
+  const L = vices.slice(0, 6).map((v, i) => {
+    const st = stats(v), color = RING_COLORS[i % RING_COLORS.length];
+    if (!st) return { id: v.id, color, days: null as number | null, nx: null as number | null, pct: 0 };
+    const days = Math.floor(st.cur / 864e5), nx = MILESTONES.find((m) => m * 864e5 > st.cur) || null;
+    return { id: v.id, color, days, nx, pct: nx ? st.cur / (nx * 864e5) : 1 };
+  });
+  const W = 10, gap = 2.5, R0 = 56;
   return (
-    <a href="#quit" className="block rounded-xl border bg-card p-4 transition-colors hover:border-emerald-600/50" data-testid="streak">
-      <div className="flex items-center gap-3">
-        <svg viewBox="0 0 60 60" className="h-16 w-16 shrink-0 -rotate-90"><circle cx="30" cy="30" r="26" fill="none" strokeWidth="6" className="stroke-muted" /><circle cx="30" cy="30" r="26" fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-emerald-600 transition-all" strokeDasharray={C} strokeDashoffset={C * (1 - pctv / 100)} /><text x="30" y="30" transform="rotate(90 30 30)" textAnchor="middle" dominantBaseline="central" className="fill-foreground text-[17px] font-bold">{x.d}</text></svg>
-        <div className="min-w-0">
-          <div className="truncate font-semibold">{v.name}</div>
-          <div className="font-mono text-sm text-muted-foreground num">{x.d}d {pad(x.h)}:{pad(x.m)}:{pad(x.s)}</div>
-          <div className="text-xs text-muted-foreground">{nx ? `${durText(nx * 864e5 - st.cur)} to ${nx}-day mark` : "Over a year clean"}</div>
-        </div>
+    <a href="#quit" aria-label="Streaks" className="flex items-center gap-4 rounded-xl border bg-card p-4 transition-colors hover:bg-accent/40" data-testid="rings">
+      <svg viewBox="0 0 120 120" className="h-32 w-32 shrink-0 -rotate-90">
+        {L.map((x, i) => { const r = R0 - W / 2 - i * (W + gap); if (r < W) return null; const C = 2 * Math.PI * r;
+          return <g key={x.id}><circle cx="60" cy="60" r={r} fill="none" stroke={x.color} strokeOpacity={0.18} strokeWidth={W} />
+            {x.pct > 0 && <circle cx="60" cy="60" r={r} fill="none" stroke={x.color} strokeWidth={W} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, Math.max(0.02, x.pct)))} className="transition-all duration-700" />}</g>; })}
+      </svg>
+      <div className="min-w-0 space-y-1.5">
+        <div className="font-semibold">Streaks</div>
+        {L.length ? L.map((x) => <div key={x.id} className="flex items-baseline gap-2 text-sm"><i className="h-2.5 w-2.5 shrink-0 translate-y-[1px] rounded-full" style={{ background: x.color }} />{x.days == null ? <span className="text-muted-foreground">not started</span> : <><b className="num">{x.days}d</b><span className="text-xs text-muted-foreground num">{x.nx ? `of ${x.nx}` : "1y+"}</span></>}</div>)
+          : <div className="text-sm text-muted-foreground">Set up in Quit</div>}
       </div>
-      <div className="mt-3 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-[2px]">{[...Array(14)].map((_, i) => { const d = addDays(t, i - 13); const rel = (v.relapses || []).some((y: any) => ymd(new Date(y.at)) === d); return <i key={i} title={fmtDay(d)} className={cn("h-2.5 rounded-[2px] bg-muted", rel ? "bg-destructive" : d >= quitDay && "bg-emerald-600/80")} />; })}</div>
-      <div className="mt-2.5 min-h-[2.5rem] text-sm leading-snug">{reason ? <><span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Why: </span>{reason.t}</> : <span className="text-muted-foreground">Add your reasons in Quit. They show here.</span>}</div>
-      <div className="mt-1 text-[11px] text-muted-foreground">Best {durText(st.longest)} · {st.relapses} relapse{st.relapses === 1 ? "" : "s"}</div>
     </a>);
 }
 
@@ -137,13 +138,9 @@ export function Dashboard() {
         <FocusCard />
       </div>
       <section>
-        <div className="mb-2 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" /><h2 className="mr-auto font-semibold">Quit streaks</h2><a href="#quit" className="text-sm font-medium text-muted-foreground hover:text-foreground">Quit tracker <ArrowRight className="inline h-3.5 w-3.5" /></a></div>
-        {vices.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{vices.map((v) => <StreakTile key={v.id} v={v} now={now} />)}</div>
-          : <a href="#quit" className="block rounded-xl border border-dashed p-4 text-sm text-muted-foreground hover:bg-accent">No habits set up yet. Open the Quit tracker to add them.</a>}
-      </section>
-      <section>
-        <div className="mb-2 flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand" /><h2 className="font-semibold">Body and routine</h2></div>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="mb-2 flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand" /><h2 className="font-semibold">Streaks and routine</h2></div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <StreakRings vices={vices} now={now} />
           <SoonTile icon={AlarmClock} title="Wake-up" target={`Target ${wake}`} tone="bg-brand/15 text-brand" body="Will show each morning whether you woke on time, and if you under- or overslept, from Apple Health sleep data." />
           <SoonTile icon={Smartphone} title="Phone-free workouts" target="0 min on phone" tone="bg-fit/15 text-fit" body="Will show screen time during each workout from iPhone Screen Time, so training stays in flow." />
           <SoonTile icon={Camera} title="Looks routine" target="Morning selfie" tone="bg-fam/15 text-fam" body="Will show your morning routine checklist and the daily face photo, taken with a face outline for matching shots." />
