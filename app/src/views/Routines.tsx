@@ -18,9 +18,11 @@ import { WorkoutBuilder, MuscleMap } from "./Builder";
 import { openExDetail } from "./ExLibrary";
 import { Programs } from "./Programs";
 import type { Pick } from "./Anatomy3D";
-import { ListChecks, ArrowLeft, ChevronDown, ChevronUp, Clock, Dumbbell, Info, Pause, Pencil, Play, Plus, SkipBack, SkipForward, StretchHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, CameraOff, ListChecks, ArrowLeft, ChevronDown, ChevronUp, Clock, Dumbbell, Info, Pause, Pencil, Play, Plus, SkipBack, SkipForward, StretchHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
 
 const Anatomy3D = React.lazy(() => import("./Anatomy3D"));
+const PoseCam = React.lazy(() => import("./PoseCam"));
+import type { RepRule } from "./PoseCam";
 
 /** A routine is a stretching routine if he said so, or if most of its steps are stretches or holds. */
 export function kindOf(r: Routine): "workout" | "stretch" | "session" {
@@ -213,6 +215,12 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
   const end = React.useRef(0); const beeped = React.useRef(-1); const started = React.useRef(""); const workAt = React.useRef(0);
   const done = React.useRef<Map<number, { w?: number | null; r?: number | null }>>(new Map());
   const [, tick] = React.useState(0);
+  // camera pose check: pause holds while he's off the mat, nudge him back, count reps
+  const [cam, setCam0] = React.useState(() => { try { return localStorage.getItem("lp2-pose") === "1"; } catch { return false; } });
+  const setCam = (v: boolean) => { setCam0(v); try { localStorage.setItem("lp2-pose", v ? "1" : "0"); } catch {} };
+  const [inFrame, setInFrame] = React.useState(true); const awaySince = React.useRef(0); const nudged = React.useRef(0);
+  const [rule, setRule] = React.useState<RepRule | null>(null);
+  React.useEffect(() => { let off = false; import("./PoseCam").then((m) => { if (off || !r) return; const s = steps[n]; setRule(s && s.mode === "manual" ? m.repRule(itemMuscles(S, r.items[s.i]).p) : null); }); return () => { off = true; }; }, [n, r]);
 
   const prefill = (k: number) => {
     const s = steps[k]; if (!s || s.mode !== "manual" || !r) return;
@@ -258,6 +266,11 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
     const t = setInterval(() => {
       tick((x) => x + 1);
       const s = steps[n]; if (!s) return;
+      if (cam && !inFrame) {
+        const away = (Date.now() - awaySince.current) / 1000;
+        if (ph === "work" && s.mode !== "manual") { end.current += 200; return; } // hold the clock until he's back
+        if (away > 20 && Date.now() - nudged.current > 30000) { nudged.current = Date.now(); tone(520, 2); say(voice, ph === "rest" ? "Phone down. Back to the mat." : "Come back to your set."); }
+      }
       if (ph === "work" && s.mode === "manual") return;
       const ms = end.current - Date.now(); const sec = Math.max(0, Math.ceil(ms / 1000)); setLeft(sec);
       if (ms > 0) {
@@ -270,7 +283,7 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
       else complete(n);
     }, 200);
     return () => clearInterval(t);
-  }, [r, paused, ph, n, voice]);
+  }, [r, paused, ph, n, voice, cam, inFrame]);
   if (!r) return null;
 
   const finish = () => {
@@ -298,6 +311,12 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
           <div className="flex gap-1">{phases.map((p) => { const idx = steps.map((s, k) => (r.items[s.i].phase === p ? k : -1)).filter((k) => k >= 0); const doneN = idx.filter((k) => done.current.has(k)).length; const cur = it?.phase === p && ph !== "done"; return (
             <div key={p} className="min-w-0 flex-1"><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-brand transition-all" style={{ width: `${(doneN / Math.max(1, idx.length)) * 100}%` }} /></div><div className={cn("mt-1 truncate text-[10px]", cur ? "font-semibold text-foreground" : "text-muted-foreground")}>{p}</div></div>); })}</div>
         ) : <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-brand transition-all" style={{ width: `${(done.current.size / Math.max(1, steps.length)) * 100}%` }} /></div>}
+        {cam && ph !== "done" && <React.Suspense fallback={null}>
+          <PoseCam rule={rule} countKey={`${n}-${ph}`} className="absolute right-3 top-[86px] z-10 h-24 w-[72px] shadow-lg ring-2 ring-background"
+            onPresence={(v) => { setInFrame(v); if (!v) awaySince.current = Date.now(); else if (Date.now() - awaySince.current > 3000) say(voice, "Welcome back."); }}
+            onRep={(k) => { setWr((x) => ({ ...x, r: String(k) })); say(voice, String(k)); }} />
+        </React.Suspense>}
+        {cam && !inFrame && ph !== "done" && <div className="rounded-md bg-amber-500/15 px-3 py-1.5 text-center text-sm font-medium text-amber-700 dark:text-amber-300" data-testid="away">{ph === "work" && st?.mode !== "manual" ? "Paused: step back into the frame" : "Out of frame. Phone down, back to the mat."}</div>}
         {ph === "done" ? <div className="grid flex-1 place-items-center text-center"><div><div className="text-4xl">✓</div><div className="mt-2 text-lg font-semibold">Session complete</div><div className="text-sm text-muted-foreground">{done.current.size} sets and holds, {Math.round((Date.now() - new Date(started.current).getTime()) / 60000)} min</div></div></div>
           : ph === "rest" ? (
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center" data-testid="rest">
@@ -320,7 +339,7 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
               </div>)}
             {st.mode === "manual" && ph === "work" ? (
               <div className="w-full space-y-3">
-                <div className="text-sm text-muted-foreground">Target {it.reps} reps · {mmss(elapsed)} in this set</div>
+                <div className="text-sm text-muted-foreground">Target {it.reps} reps · {mmss(elapsed)} in this set{cam && rule ? " · camera is counting" : ""}</div>
                 <div className="flex items-center justify-center gap-2">
                   <label className="text-xs text-muted-foreground">kg<Input inputMode="decimal" type="number" step="any" value={wr.w} onChange={(e) => setWr({ ...wr, w: e.target.value })} className="mt-1 h-12 w-24 text-center text-xl num" /></label>
                   <label className="text-xs text-muted-foreground">reps<Input inputMode="numeric" type="number" value={wr.r} onChange={(e) => setWr({ ...wr, r: e.target.value })} className="mt-1 h-12 w-20 text-center text-xl num" /></label>
@@ -333,6 +352,7 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
           </div>}
         <div className="flex items-center justify-center gap-2">
           {ph !== "done" && <>
+            <Button variant="ghost" size="icon" aria-label={cam ? "Turn camera check off" : "Turn camera check on"} aria-pressed={cam} onClick={() => { setCam(!cam); setInFrame(true); }}>{cam ? <Camera /> : <CameraOff />}</Button>
             <Button variant="ghost" size="icon" aria-label={voice ? "Mute voice" : "Turn voice on"} onClick={() => setVoice(!voice)}>{voice ? <Volume2 /> : <VolumeX />}</Button>
             <Button variant="outline" size="icon" aria-label="Back" onClick={() => go(ph === "rest" ? n - 1 : n - 1)}><SkipBack /></Button>
             {!(st?.mode === "manual" && ph === "work") && <Button size="lg" variant="brand" className="w-28" onClick={() => { if (paused) end.current = Date.now() + left * 1000; setPaused(!paused); }}>{paused ? <><Play />Resume</> : <><Pause />Pause</>}</Button>}
