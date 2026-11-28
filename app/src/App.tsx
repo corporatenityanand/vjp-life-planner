@@ -1,4 +1,5 @@
 import * as React from "react";
+import { lazyR } from "@/lib/stale";
 import { Toaster, toast as sonner } from "sonner";
 import { cn } from "@/lib/utils";
 import { onToast, pushNow, sync, useStore } from "@/lib/store";
@@ -14,11 +15,11 @@ import { Sales } from "@/views/Sales";
 import { Focus, MiniTimer } from "@/views/Focus";
 import { Quit } from "@/views/Quit";
 import { Review } from "@/views/Review";
-const Fitness = React.lazy(() => import("@/views/Fitness").then((m) => ({ default: m.Fitness })));
-const Workouts = React.lazy(() => import("@/views/Workouts").then((m) => ({ default: m.Workouts })));
+const Fitness = lazyR(() => import("@/views/Fitness").then((m) => ({ default: m.Fitness })));
+const Workouts = lazyR(() => import("@/views/Workouts").then((m) => ({ default: m.Workouts })));
 import { Family } from "@/views/Family";
 import { Personal } from "@/views/Personal";
-const Looks = React.lazy(() => import("@/views/Looks").then((m) => ({ default: m.Looks })));
+const Looks = lazyR(() => import("@/views/Looks").then((m) => ({ default: m.Looks })));
 import { CalendarDays, Building2, Handshake, Timer, ShieldCheck, LineChart, Sun, MoreHorizontal, Moon, Dumbbell, Save, Loader2, Heart, User, LayoutDashboard, Sparkles, HeartPulse } from "lucide-react";
 
 const ROUTES = [

@@ -1,5 +1,6 @@
 // Workouts › Routines: build workout and stretching routines, see the muscles and joints they work on a 3D body,
 // and play stretching routines as a hands-free hold timer.
+import { lazyR } from "@/lib/stale";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { S, update, useStore, toast } from "@/lib/store";
@@ -20,8 +21,8 @@ import { Programs } from "./Programs";
 import type { Pick } from "./Anatomy3D";
 import { Camera, CameraOff, ListChecks, ArrowLeft, ChevronDown, ChevronUp, Clock, Dumbbell, Info, Pause, Pencil, Play, Plus, SkipBack, SkipForward, StretchHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
 
-const Anatomy3D = React.lazy(() => import("./Anatomy3D"));
-const PoseCam = React.lazy(() => import("./PoseCam"));
+const Anatomy3D = lazyR(() => import("./Anatomy3D"));
+const PoseCam = lazyR(() => import("./PoseCam"));
 import type { RepRule } from "./PoseCam";
 
 /** A routine is a stretching routine if he said so, or if most of its steps are stretches or holds. */
