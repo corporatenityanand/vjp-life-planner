@@ -49,7 +49,11 @@ export type Exercise = { id: string; name: string; muscle: string; equip?: strin
 export type WSet = { w?: number | null; r?: number | null; done?: boolean; warm?: boolean };
 export type WEx = { id: string; ex: string; sets: WSet[]; note?: string; target?: string };
 export type Workout = { id: string; start: string; end?: string | null; name: string; routine?: string | null; ex: WEx[]; notes?: string };
-export type Routine = { id: string; name: string; items: { ex: string; sets: number; reps: string }[]; note?: string };
+/** A routine step. hold = seconds per set for holds and stretches; side = do it on each side; rest = seconds after each set.
+ *  mus / jt = his own edit of the muscles and joints it works (else they come from the exercise library, see lib/anatomy.ts). */
+export type RItem = { ex: string; sets: number; reps: string; hold?: number; side?: boolean; rest?: number; mus?: { p: string[]; s: string[] }; jt?: string[]; note?: string };
+/** kind: "stretch" routines play as a guided hold timer in Workouts; others are logged set by set. */
+export type Routine = { id: string; name: string; items: RItem[]; note?: string; kind?: "workout" | "stretch"; updated?: string };
 export type Gym = { exercises: Exercise[]; routines: Routine[]; active: Workout | null; rest: number; photos?: any[]; vids?: Record<string, string> };
 export function blank(): State {
   return {

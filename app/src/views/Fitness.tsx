@@ -32,7 +32,7 @@ const setRest = (r: typeof REST) => { REST = r; restSubs.forEach((f) => f()); };
 let AC: AudioContext | null = null;
 const audio = () => { try { if (!AC) AC = new (window.AudioContext || (window as any).webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch {} };
 const beep = () => { try { if (!AC) return; for (let i = 0; i < 2; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 990; o.connect(g); g.connect(AC.destination); const t = AC.currentTime + i * 0.3; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.start(t); o.stop(t + 0.26); } navigator.vibrate?.(200); } catch {} };
-function RestBar() {
+export function RestBar() {
   React.useSyncExternalStore((cb) => { restSubs.add(cb); return () => restSubs.delete(cb); }, () => REST);
   useTick(250);
   React.useEffect(() => { if (REST && REST.until <= Date.now()) { beep(); setRest(null); } });
@@ -92,7 +92,7 @@ function ExerciseBlock({ w, e, idx }: { w: Workout; e: WEx; idx: number }) {
     </Card>);
 }
 
-function ActiveWorkout({ w }: { w: Workout }) {
+export function ActiveWorkout({ w }: { w: Workout }) {
   useTick();
   const [pick, setPick] = React.useState(false);
   const finish = () => {
@@ -121,7 +121,7 @@ function ActiveWorkout({ w }: { w: Workout }) {
     </div>);
 }
 
-function startWorkout(r?: Routine) {
+export function startWorkout(r?: Routine) {
   audio();
   update((S) => {
     S.gym.active = { id: "w-" + uid(), start: new Date().toISOString(), name: r ? r.name : `Workout ${fmtDay(todayStr())}`, routine: r?.id || null,
@@ -164,7 +164,8 @@ function RoutineEditor({ r, onClose }: { r: Routine | null; onClose: () => void 
     </Dialog>);
 }
 
-function WorkoutHome() {
+/** compact: the Workouts › Log tab, where routines and programs live on the Routines tab instead. */
+export function WorkoutHome({ compact }: { compact?: boolean } = {}) {
   useStore();
   const [edit, setEdit] = React.useState<Routine | null>(null); const [build, setBuild] = React.useState(false);
   const ws = weekStart(todayStr()), we = addDays(ws, 6);
@@ -183,6 +184,7 @@ function WorkoutHome() {
       <WorkoutBuilder open={build} onClose={() => setBuild(false)} title="Build a workout" askName defaultName={`Workout ${fmtDay(todayStr())}`}
         actions={[{ label: "Save as routine", fn: (items, name) => { update((S) => S.gym.routines.push({ id: "r-" + uid(), name, items })); toast(`Saved routine “${name}”.`); } },
           { label: "Start workout", brand: true, fn: (items, name) => startWorkout({ id: "", name, items }) }]} />
+      {!compact && <>
       <div className="flex items-center"><h2 className="mr-auto text-lg font-semibold">Routines</h2><Button variant="outline" size="sm" onClick={() => setEdit({ id: "r-" + uid(), name: "", items: [] })}><Plus />New routine</Button></div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {S.gym.routines.map((r) => { const l = lastOf(r); return (
@@ -191,11 +193,13 @@ function WorkoutHome() {
       </div>
       <RoutineEditor r={edit} onClose={() => setEdit(null)} />
       <Programs className="pt-4" onStart={(r) => startWorkout(r)} />
+      </>}
+      {compact && <p className="text-sm text-muted-foreground">Your routines and programs are on the <button className="font-medium text-foreground underline" onClick={() => window.dispatchEvent(new Event("lp-wotab-routines"))}>Routines</button> tab.</p>}
     </div>);
 }
 
 /* ---------- progress ---------- */
-function ProgressTab() {
+export function ProgressTab() {
   useStore();
   const counts: Record<string, number> = {}; S.workouts.forEach((w) => w.end && w.ex.forEach((e) => (counts[e.ex] = (counts[e.ex] || 0) + 1)));
   const trained = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
@@ -237,7 +241,7 @@ function ProgressTab() {
 }
 
 /* ---------- history ---------- */
-function HistoryTab() {
+export function HistoryTab() {
   useStore(); const [open, setOpen] = React.useState<Workout | null>(null);
   const list = S.workouts.filter((w) => w.end).sort((a, b) => b.start.localeCompare(a.start));
   if (!list.length) return <Empty>No workouts yet. Start one from the Workout tab.</Empty>;
@@ -294,22 +298,16 @@ function BodyTab() {
 
 export function Fitness() {
   useStore();
-  const [tab, setTab] = React.useState(() => { try { return localStorage.getItem("lp2-fittab") || "workout"; } catch { return "workout"; } });
-  const active = S.gym.active;
-  React.useEffect(() => { const f = () => setTab("workout"); window.addEventListener("lp-fittab", f); const g = () => setTab("sleep"); window.addEventListener("lp-fittab-sleep", g); return () => { window.removeEventListener("lp-fittab", f); window.removeEventListener("lp-fittab-sleep", g); }; }, []);
+  // Workouts, the library, progress and history moved to the Workouts page (#workouts).
+  const [tab, setTab] = React.useState(() => { try { const t = localStorage.getItem("lp2-fittab"); return t === "sleep" ? "sleep" : "body"; } catch { return "body"; } });
+  React.useEffect(() => { const g = () => setTab("sleep"); window.addEventListener("lp-fittab-sleep", g); return () => window.removeEventListener("lp-fittab-sleep", g); }, []);
   return (
     <div>
-      <PageHead title="Fitness" sub="Train, log every set, watch the numbers go up." />
+      <PageHead title="Fitness" sub={<>Your body data. Routines and workout logging are in <a href="#workouts" className="font-medium text-foreground underline">Workouts</a>.</>} />
       <Tabs value={tab} onValueChange={(v) => { setTab(v); try { localStorage.setItem("lp2-fittab", v); } catch {} }}>
-        <TabsList className="mb-1 grid w-full grid-cols-6 sm:inline-flex sm:w-auto"><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="workout">{active ? <span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> : null}Workout</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="library"><BookOpen className="hidden h-3.5 w-3.5 sm:block" />Library</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="progress">Progress</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="history">History</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="body">Body</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="sleep">Sleep</TabsTrigger></TabsList>
-        <TabsContent value="workout">{active ? <ActiveWorkout w={active} /> : <WorkoutHome />}</TabsContent>
-        <TabsContent value="library"><LibraryTab /></TabsContent>
-        <TabsContent value="progress"><ProgressTab /></TabsContent>
-        <TabsContent value="history"><HistoryTab /></TabsContent>
+        <TabsList className="mb-1 grid w-full grid-cols-2 sm:inline-flex sm:w-auto"><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="body">Body</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="sleep">Sleep</TabsTrigger></TabsList>
         <TabsContent value="body"><BodyTab /></TabsContent>
         <TabsContent value="sleep"><SleepTab /></TabsContent>
       </Tabs>
-      <RestBar />
-      <ExDetailHost />
     </div>);
 }

@@ -15,10 +15,11 @@ import { Focus, MiniTimer } from "@/views/Focus";
 import { Quit } from "@/views/Quit";
 import { Review } from "@/views/Review";
 const Fitness = React.lazy(() => import("@/views/Fitness").then((m) => ({ default: m.Fitness })));
+const Workouts = React.lazy(() => import("@/views/Workouts").then((m) => ({ default: m.Workouts })));
 import { Family } from "@/views/Family";
 import { Personal } from "@/views/Personal";
 const Looks = React.lazy(() => import("@/views/Looks").then((m) => ({ default: m.Looks })));
-import { CalendarDays, Building2, Handshake, Timer, ShieldCheck, LineChart, Sun, MoreHorizontal, Moon, Dumbbell, Save, Loader2, Heart, User, LayoutDashboard, Sparkles } from "lucide-react";
+import { CalendarDays, Building2, Handshake, Timer, ShieldCheck, LineChart, Sun, MoreHorizontal, Moon, Dumbbell, Save, Loader2, Heart, User, LayoutDashboard, Sparkles, HeartPulse } from "lucide-react";
 
 const ROUTES = [
   { id: "dash", label: "Dashboard", short: "Home", icon: LayoutDashboard, C: Dashboard },
@@ -26,7 +27,8 @@ const ROUTES = [
   { id: "week", label: "Week", icon: CalendarDays, C: Week },
   { id: "companies", label: "Companies", icon: Building2, C: Companies },
   { id: "sales", label: "Sales & network", short: "Sales", icon: Handshake, C: Sales },
-  { id: "fitness", label: "Fitness", icon: Dumbbell, C: Fitness },
+  { id: "fitness", label: "Fitness", icon: HeartPulse, C: Fitness },
+  { id: "workouts", label: "Workouts", icon: Dumbbell, C: Workouts },
   { id: "focus", label: "Focus", icon: Timer, C: Focus },
   { id: "family", label: "Family", icon: Heart, C: Family },
   { id: "personal", label: "Personal", icon: User, C: Personal },
