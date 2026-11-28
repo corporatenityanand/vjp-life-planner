@@ -2,7 +2,7 @@
    Every edit is cached in this browser at once and its records marked unsaved; unsaved records win over what the Sheet sends
    until the Sheet confirms it stored them. */
 import { useSyncExternalStore } from "react";
-import { blank, type State, migrate, seedGym, runRepeats } from "./model";
+import { blank, type State, migrate, seedGym, runRepeats, renameVices } from "./model";
 
 const FIXED = ["settings", "projects", "goals", "vices", "weeks", "fitlog", "famlog", "work", "net", "gym", "billing", "personal", "looks", "hlog"] as const;
 /** Records only the Apps Script writes (iPhone Shortcuts). The planner reads them and never sends them back. */
@@ -142,7 +142,7 @@ export async function refresh(force = false) {
   try { const j = await callSheet("GET"); applyRemote(j.docs || {}); emit(); if (force) toast("Updated from your Google Sheet."); }
   catch (e: any) { if (force) toast("Couldn't refresh: " + (e.message || e)); }
 }
-function runMigrate() { const m = migrate(S); const g = seedGym(S); const r = runRepeats(S); if (m || g || r) update(() => {}); else emit(); if (m) toast("Moved your projects into the new Companies and Sales orders layout."); }
+function runMigrate() { const m = migrate(S); const g = seedGym(S); const r = runRepeats(S); const v = renameVices(S); if (m || g || r || v) update(() => {}); else emit(); if (m) toast("Moved your projects into the new Companies and Sales orders layout."); }
 export function setConfig(c: { url: string; token: string } | null) {
   if (c && c.url !== CFG?.url) { firstLoad = true; try { localStorage.setItem(LS_FIRST, "1"); } catch {} }
   CFG = c; try { if (c) localStorage.setItem(LS_CFG, JSON.stringify(c)); else localStorage.removeItem(LS_CFG); } catch {}

@@ -837,7 +837,7 @@ function viceStats(v){
 function vQuit(){
   const L=S.vices.list;
   let h=`<div class="dayhead"><h1>Quit tracker<span class="sub">Clear head, clean streaks. A relapse resets the clock, not the progress.</span></h1></div>`;
-  if(!L.length)return h+`<div class="empty">No habits set up yet. <button class="btn sm primary" data-a="viceSetup">Set up porn, alcohol, THC and cigarettes</button></div>`;
+  if(!L.length)return h+`<div class="empty">No habits set up yet. <button class="btn sm primary" data-a="viceSetup">Set up brainrot, alcohol, THC and cigarettes</button></div>`;
   h+=`<div class="vices">${L.map(v=>{const st=viceStats(v);
     if(!st||UI.quitEdit===v.id)return `<section class="card vice"><h2>${esc(v.name)}</h2><p class="small muted">When did you quit (or when will you)? Enter the exact time if you know it.</p>
       <form class="row" data-f="quitSet" data-id="${v.id}"><input type="datetime-local" id="qd-${v.id}" value="${toLocalInput(v.quitAt)}"><button class="btn primary sm" type="submit">Start the clock</button>${v.quitAt?`<button type="button" class="btn sm ghost" data-a="quitEditCancel">Cancel</button>`:""}</form></section>`;
@@ -987,7 +987,7 @@ const A={
   logSess(el){S.fitlog.sessions.push({id:uid(),date:todayStr(),type:el.dataset.k});commit();toast("Session logged.")},
   tmStart, tmPause, tmReset(){tmReset()}, tmSkip(){tmFinish(true)},
   tmMode(el){if(TM.running)return toast("Pause or finish the current timer first.");tmReset(el.dataset.m)},
-  viceSetup(){S.vices.list=["Porn","Alcohol","THC","Cigarettes"].map(n=>({id:n.toLowerCase(),name:n,quitAt:null,relapses:[],urges:[]}));commit()},
+  viceSetup(){S.vices.list=["Brainrot","Alcohol","THC","Cigarettes"].map(n=>({id:n.toLowerCase(),name:n,quitAt:null,relapses:[],urges:[]}));commit()},
   quitEdit(el){UI.quitEdit=el.dataset.id;render()},quitEditCancel(){UI.quitEdit=null;render()},
   urge(el){UI.urge={id:el.dataset.id,until:Date.now()+10*60000};UI.relapseFor=null;render()},
   urgeDone(el){const v=S.vices.list.find(x=>x.id===el.dataset.id);(v.urges=v.urges||[]).push({id:uid(),at:new Date().toISOString(),o:el.dataset.o});UI.urge=null;

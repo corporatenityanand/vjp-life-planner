@@ -110,6 +110,18 @@ export function migrate(S: State): boolean {
   return true;
 }
 
+/** One-time rename of the quit habit "Porn" to "Brainrot" (his ask, 2026-11-28). Streak, relapses, reasons and resources stay on the same habit. */
+export function renameVices(S: State): boolean {
+  let changed = false;
+  (S.vices?.list || []).forEach((v: any) => {
+    if (String(v.name || "").trim().toLowerCase() !== "porn") return;
+    v.name = "Brainrot";
+    if (v.id === "porn" && !S.vices.list.some((x: any) => x.id === "brainrot")) v.id = "brainrot";
+    changed = true;
+  });
+  return changed;
+}
+
 /* ---------- task helpers ---------- */
 export const rated = (t: Task) => t.u != null && t.i != null;
 export function quad(t: Task): number | null { if (!rated(t)) return null; return t.u && t.i ? 1 : t.i ? 2 : t.u ? 3 : 4; }

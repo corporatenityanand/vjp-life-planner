@@ -88,7 +88,7 @@ export function Quit() {
   return (
     <div>
       <PageHead title="Quit tracker" sub="Clear head, clean streaks. A relapse resets the clock, not the progress." />
-      {!L.length ? <Empty>No habits set up yet. <Button size="sm" variant="brand" className="ml-2" onClick={() => update((S) => (S.vices.list = ["Porn", "Alcohol", "THC", "Cigarettes"].map((n) => ({ id: n.toLowerCase(), name: n, quitAt: null, relapses: [], urges: [], reasons: [], resources: [] }))))}>Set up porn, alcohol, THC and cigarettes</Button></Empty>
+      {!L.length ? <Empty>No habits set up yet. <Button size="sm" variant="brand" className="ml-2" onClick={() => update((S) => (S.vices.list = ["Brainrot", "Alcohol", "THC", "Cigarettes"].map((n) => ({ id: n.toLowerCase(), name: n, quitAt: null, relapses: [], urges: [], reasons: [], resources: [] }))))}>Set up brainrot, alcohol, THC and cigarettes</Button></Empty>
         : <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">{L.map((v) => <Vice key={v.id} v={v} />)}</div>}
     </div>);
 }
