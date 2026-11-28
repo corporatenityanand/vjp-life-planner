@@ -97,12 +97,14 @@ export function OverviewTab() {
     <div><div className="mb-2 flex items-center gap-2 text-sm font-semibold">{icon}{title}</div><Grid keys={keys} /></div>);
   return (
     <div className="space-y-5">
+      {/* Phone: sleep leads, with its 7-day numbers and 14-day wake-time and hours-asleep charts. Desktop keeps the compact card in the grid. */}
+      <div className="lg:hidden"><SleepCard targets={false} /></div>
       <TodayStrip />
       <div className="grid gap-5 xl:grid-cols-2 [&>*]:min-w-0">
         {sec("Body", <Scale className="h-4 w-4 text-fit" />, body)}
         {sec("Heart", <HeartPulse className="h-4 w-4 text-fit" />, heart)}
         {sec("Activity", <Footprints className="h-4 w-4 text-fit" />, act)}
-        <div><div className="mb-2 h-5" /><SleepCard compact /></div>
+        <div className="hidden lg:block"><div className="mb-2 h-5" /><SleepCard compact /></div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0"><DevicesCard /><MetricsSetup /></div>
     </div>);
