@@ -90,7 +90,7 @@ export function itemMuscles(S: State, it: Pick<RItem, "ex" | "mus">) {
   return { p: GROUP[exById(S, it.ex)?.muscle || ""] || [], s: [] };
 }
 export const itemJoints = (S: State, it: Pick<RItem, "ex" | "mus" | "jt">) => it.jt || jointsFor(itemMuscles(S, it).p);
-export const isTimed = (S: State, ex: string) => { const l = libOf(S, ex); if (ex.startsWith("lib:")) return !!l && (l.k === "time" || l.c === "stretching" || l.c === "cardio"); return exById(S, ex)?.kind === "time"; };
+export const isTimed = (S: State, ex: string) => { const l = libOf(S, ex); if (ex.startsWith("lib:")) return !!l && (l.k === "time" || l.c === "stretching" || l.c === "cardio" || l.c === "recovery"); return exById(S, ex)?.kind === "time"; };
 export const isStretch = (S: State, ex: string) => libOf(S, ex)?.c === "stretching";
 
 /** Heat per muscle for the 3D body: a primary muscle counts every set, a secondary one half. Scaled 0..1. */

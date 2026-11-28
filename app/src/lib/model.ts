@@ -49,13 +49,16 @@ export type HLog = { sleep: [string, string, string][]; ev: [string, string, str
 export type SleepCfg = { wake: string; goal: number; tol: number };
 export type Exercise = { id: string; name: string; muscle: string; equip?: string; kind: "weight" | "bw" | "time"; custom?: boolean; lib?: string };
 export type WSet = { w?: number | null; r?: number | null; done?: boolean; warm?: boolean };
-export type WEx = { id: string; ex: string; sets: WSet[]; note?: string; target?: string };
+/** rest: seconds after each set, from the routine; else the gym-wide rest. */
+export type WEx = { id: string; ex: string; sets: WSet[]; note?: string; target?: string; rest?: number };
 export type Workout = { id: string; start: string; end?: string | null; name: string; routine?: string | null; ex: WEx[]; notes?: string };
 /** A routine step. hold = seconds per set for holds and stretches; side = do it on each side; rest = seconds after each set.
  *  mus / jt = his own edit of the muscles and joints it works (else they come from the exercise library, see lib/anatomy.ts). */
-export type RItem = { ex: string; sets: number; reps: string; hold?: number; side?: boolean; rest?: number; mus?: { p: string[]; s: string[] }; jt?: string[]; note?: string };
+export type RItem = { ex: string; sets: number; reps: string; hold?: number; side?: boolean; rest?: number; mus?: { p: string[]; s: string[] }; jt?: string[]; note?: string; phase?: string };
 /** kind: "stretch" routines play as a guided hold timer in Workouts; others are logged set by set. */
-export type Routine = { id: string; name: string; items: RItem[]; note?: string; kind?: "workout" | "stretch"; updated?: string };
+/** kind "session": one guided run from warm-up to cool-down, each step tagged with a `phase` (see PHASES). */
+export type Routine = { id: string; name: string; items: RItem[]; note?: string; kind?: "workout" | "stretch" | "session"; updated?: string };
+export const PHASES = ["Warm-up", "Shoulder care", "Mobility", "Strength", "Cardio", "Meditation", "Cool-down"];
 export type Gym = { exercises: Exercise[]; routines: Routine[]; active: Workout | null; rest: number; photos?: any[]; vids?: Record<string, string> };
 export function blank(): State {
   return {
@@ -65,7 +68,7 @@ export function blank(): State {
     vices: { list: [] }, weeks: {}, fitlog: { body: [], sessions: [] }, famlog: { events: [] },
     work: { companies: COMPANIES_DEFAULT.map((c) => ({ ...c })), functions: [...FUNCTIONS], goals: {}, orders: [], migrated: false, unit: "Cr" },
     net: { meetings: [] },
-    gym: { exercises: [], routines: [], active: null, rest: 90 },
+    gym: { exercises: [], routines: [], active: null, rest: 180 },
     billing: null,
     personal: { assets: [], repeats: [], lists: [...PERSONAL_LISTS] },
     hlog: { sleep: [], ev: [] },
