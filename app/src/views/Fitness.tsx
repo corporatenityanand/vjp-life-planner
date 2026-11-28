@@ -59,16 +59,17 @@ function ExerciseBlock({ w, e, idx }: { w: Workout; e: WEx; idx: number }) {
       if (!s.done) { if (s.w == null && prev?.w != null) s.w = prev.w; if (s.r == null && prev?.r != null) s.r = prev.r; if (kind === "weight" && s.w == null && i > 0) s.w = e.sets[i - 1].w; if (s.r == null && i > 0) s.r = e.sets[i - 1].r; }
       s.done = !s.done; });
     const s = e.sets[i];
-    if (s.done) { setRest({ until: Date.now() + (S.gym.rest || 90) * 1000, total: S.gym.rest || 90 }); if (best && e1rm(s.w, s.r) > best + 0.01) toast(`New best on ${x?.name}: ${kg(s.w)} kg × ${s.r}`); }
+    if (s.done) { const rest = e.rest || S.gym.rest || 180; setRest({ until: Date.now() + rest * 1000, total: rest }); if (best && e1rm(s.w, s.r) > best + 0.01) toast(`New best on ${x?.name}: ${kg(s.w)} kg × ${s.r}`); }
   };
   return (
     <Card>
       <CardHeader className="flex-row items-start space-y-0 pb-2">
-        <div className="mr-auto min-w-0"><CardTitle className="text-base text-brand">{x?.lib ? <button className="text-left hover:underline" onClick={() => openExDetail(x.lib!)}>{x.name}<Info className="ml-1.5 inline h-3.5 w-3.5 align-[-2px] opacity-60" /></button> : x?.name || "Exercise"}</CardTitle><CardDescription>{x?.muscle}{e.target ? ` · target ${e.target}` : ""}{last ? ` · last ${fmtDay(last.w.start.slice(0, 10))}` : ""}</CardDescription></div>
+        <div className="mr-auto min-w-0"><CardTitle className="text-base text-brand">{x?.lib ? <button className="text-left hover:underline" onClick={() => openExDetail(x.lib!)}>{x.name}<Info className="ml-1.5 inline h-3.5 w-3.5 align-[-2px] opacity-60" /></button> : x?.name || "Exercise"}</CardTitle><CardDescription>{x?.muscle}{e.target ? ` · target ${e.target}` : ""}{e.rest ? ` · rest ${clock(e.rest * 1000)}` : ""}{last ? ` · last ${fmtDay(last.w.start.slice(0, 10))}` : ""}</CardDescription></div>
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm"><MoreHorizontal /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={idx === 0} onSelect={() => update(() => { const a = w.ex; [a[idx - 1], a[idx]] = [a[idx], a[idx - 1]]; })}><ChevronUp />Move up</DropdownMenuItem>
             <DropdownMenuItem disabled={idx === w.ex.length - 1} onSelect={() => update(() => { const a = w.ex; [a[idx + 1], a[idx]] = [a[idx], a[idx + 1]]; })}><ChevronDown />Move down</DropdownMenuItem>
+            <DropdownMenuSeparator />{[60, 120, 180, 240, 300].map((r) => <DropdownMenuItem key={r} onSelect={() => update(() => (e.rest = r))}><Timer />{(e.rest || S.gym.rest || 180) === r ? "✓ " : ""}Rest {clock(r * 1000)} after each set</DropdownMenuItem>)}
             <DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => update(() => w.ex.splice(idx, 1))}><Trash2 />Remove exercise</DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>
       </CardHeader>
@@ -116,7 +117,7 @@ export function ActiveWorkout({ w }: { w: Workout }) {
       {w.ex.map((e, i) => <ExerciseBlock key={e.id} w={w} e={e} idx={i} />)}
       {!w.ex.length && <Empty>Add your first exercise.</Empty>}
       <Button variant="outline" className="w-full" size="lg" onClick={() => setPick(true)}><Plus />Add exercise</Button>
-      <div className="flex items-center justify-center gap-2 pb-4 text-sm text-muted-foreground">Rest timer<Select value={String(S.gym.rest || 90)} onValueChange={(v) => update((S) => (S.gym.rest = +v))}><SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger><SelectContent>{[45, 60, 90, 120, 150, 180, 240].map((s) => <SelectItem key={s} value={String(s)}>{clock(s * 1000)}</SelectItem>)}</SelectContent></Select></div>
+      <div className="flex items-center justify-center gap-2 pb-4 text-sm text-muted-foreground">Rest timer<Select value={String(S.gym.rest || 180)} onValueChange={(v) => update((S) => (S.gym.rest = +v))}><SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger><SelectContent>{[45, 60, 90, 120, 150, 180, 240, 300].map((s) => <SelectItem key={s} value={String(s)}>{clock(s * 1000)}</SelectItem>)}</SelectContent></Select></div>
       <WorkoutBuilder open={pick} onClose={() => setPick(false)} title="Add exercises" existing={w.ex.map((e) => ({ ex: e.ex, sets: e.sets.length }))}
         actions={[{ label: "Add to workout", brand: true, fn: (items) => update(() => items.forEach((it) => w.ex.push({ id: uid(), ex: it.ex, target: `${it.sets}×${it.reps}`, sets: Array.from({ length: it.sets }, () => ({})) }))) }]} />
     </div>);
@@ -126,7 +127,7 @@ export function startWorkout(r?: Routine) {
   audio();
   update((S) => {
     S.gym.active = { id: "w-" + uid(), start: new Date().toISOString(), name: r ? r.name : `Workout ${fmtDay(todayStr())}`, routine: r?.id || null,
-      ex: (r?.items || []).filter((it) => exById(S, it.ex)).map((it) => ({ id: uid(), ex: it.ex, target: `${it.sets}×${it.reps}`, sets: Array.from({ length: it.sets }, () => ({})) })) };
+      ex: (r?.items || []).filter((it) => exById(S, it.ex)).map((it) => ({ id: uid(), ex: it.ex, target: `${it.sets}×${it.reps}`, ...(it.rest ? { rest: it.rest } : {}), sets: Array.from({ length: it.sets }, () => ({})) })) };
   });
   window.scrollTo(0, 0);
 }
