@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { S, update, useStore, toast } from "@/lib/store";
-import { MILESTONES, setDone, topOf } from "@/lib/model";
+import { MILESTONES, looksRepeats, setDone, shotStreak, topOf } from "@/lib/model";
 import { addDays, DOWL, MONL, fmtDay, hm, pad, timeToMin, todayStr, ymd } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -127,6 +127,20 @@ function SoonTile({ icon: I, title, target, body, tone }: { icon: any; title: st
     </div>);
 }
 
+function LooksTile() {
+  const t = todayStr(), shots = new Set(S.looks?.shots || []), streak = shotStreak(shots), took = shots.has(t);
+  const reps = looksRepeats(S).filter((r) => !r.paused);
+  const doneT = (id: string) => S.tasks.some((x) => x.ref?.rep === id && x.done && (x.doneAt || "").slice(0, 10) === t);
+  const today = reps.filter((r) => r.next <= t || doneT(r.id)), nDone = today.filter((r) => doneT(r.id)).length;
+  return (
+    <a href="#looks" className="block rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30" data-testid="looks-tile">
+      <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fam/15 text-fam"><Camera className="h-4 w-4" /></span><div className="mr-auto font-semibold">Looks routine</div><ArrowRight className="h-4 w-4 text-muted-foreground" /></div>
+      <div className="mt-3 flex items-baseline gap-1.5"><span className="text-2xl font-bold tracking-tight num">{streak}</span><span className="text-sm text-muted-foreground">day selfie streak</span></div>
+      <div className="mt-2 grid grid-cols-7 gap-1">{[...Array(7)].map((_, i) => { const d = addDays(t, i - 6); return <div key={i} className="text-center"><i className={cn("block h-6 rounded-md", shots.has(d) ? "bg-fam" : "border border-dashed")} /><span className="text-[10px] text-muted-foreground">{fmtDay(d).slice(0, 2)}</span></div>; })}</div>
+      <p className="mt-2 text-xs text-muted-foreground">{took ? "Today's selfie is done." : "Today's selfie: not yet."} {reps.length ? `Routines today: ${nDone} of ${today.length} done.` : "Add your routines on the Looks page."}</p>
+    </a>);
+}
+
 export function Dashboard() {
   useStore(); const now = useNow();
   const vices = S.vices.list;
@@ -143,7 +157,7 @@ export function Dashboard() {
           <StreakRings vices={vices} now={now} />
           <SoonTile icon={AlarmClock} title="Wake-up" target={`Target ${wake}`} tone="bg-brand/15 text-brand" body="Will show each morning whether you woke on time, and if you under- or overslept, from Apple Health sleep data." />
           <SoonTile icon={Smartphone} title="Phone-free workouts" target="0 min on phone" tone="bg-fit/15 text-fit" body="Will show screen time during each workout from iPhone Screen Time, so training stays in flow." />
-          <SoonTile icon={Camera} title="Looks routine" target="Morning selfie" tone="bg-fam/15 text-fam" body="Will show your morning routine checklist and the daily face photo, taken with a face outline for matching shots." />
+          <LooksTile />
         </div>
       </section>
     </div>);

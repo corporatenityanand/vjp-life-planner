@@ -17,7 +17,8 @@ import { Review } from "@/views/Review";
 const Fitness = React.lazy(() => import("@/views/Fitness").then((m) => ({ default: m.Fitness })));
 import { Family } from "@/views/Family";
 import { Personal } from "@/views/Personal";
-import { CalendarDays, Building2, Handshake, Timer, ShieldCheck, LineChart, Sun, MoreHorizontal, Moon, Dumbbell, Save, Loader2, Heart, User, LayoutDashboard } from "lucide-react";
+const Looks = React.lazy(() => import("@/views/Looks").then((m) => ({ default: m.Looks })));
+import { CalendarDays, Building2, Handshake, Timer, ShieldCheck, LineChart, Sun, MoreHorizontal, Moon, Dumbbell, Save, Loader2, Heart, User, LayoutDashboard, Sparkles } from "lucide-react";
 
 const ROUTES = [
   { id: "dash", label: "Dashboard", short: "Home", icon: LayoutDashboard, C: Dashboard },
@@ -29,6 +30,7 @@ const ROUTES = [
   { id: "focus", label: "Focus", icon: Timer, C: Focus },
   { id: "family", label: "Family", icon: Heart, C: Family },
   { id: "personal", label: "Personal", icon: User, C: Personal },
+  { id: "looks", label: "Looks", icon: Sparkles, C: Looks },
   { id: "quit", label: "Quit", icon: ShieldCheck, C: Quit },
   { id: "review", label: "Review", icon: LineChart, C: Review },
 ];
