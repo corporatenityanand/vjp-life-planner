@@ -27,10 +27,10 @@ export const LEAD_STAGES: [string, string][] = [["new", "New"], ["contacted", "C
 export const OPEN_STAGES = ["new", "contacted", "meeting", "proposal", "negotiation"];
 export type Meeting = { id: string; title: string; who?: string; org?: string; company?: string | null; purpose?: string; date?: string | null; week?: string | null; start?: string; mins?: number; place?: string; status: "planned" | "done" | "cancelled"; lead?: string | null; outcome?: string; followUp?: string; created?: string };
 export type Task = { id: string; t: string; p: string; date: string | null; week?: string | null; u: boolean | null; i: boolean | null; imp?: number | null; top: number; done: boolean; doneAt?: string | null; carried?: number; created?: string;
-  company?: string | null; fn?: string | null; order?: string | null; lead?: string | null; meeting?: string | null; est?: number | null; notes?: string; biz?: string | null; ref?: any; asset?: string | null; list?: string | null; start?: string | null };
+  company?: string | null; fn?: string | null; order?: string | null; lead?: string | null; meeting?: string | null; est?: number | null; notes?: string; biz?: string | null; ref?: any; asset?: string | null; list?: string | null; start?: string | null; checks?: number[] };
 export type Focus = { id: string; at: string; mins: number; taskId?: string | null; p?: string; label?: string; company?: string | null; fn?: string | null; kind?: "focus" | "manual" | "meeting" };
 export type State = {
-  settings: { work: number; short: number; long: number; every: number; sound: boolean; netPerWeek?: number; sleep?: SleepCfg };
+  settings: { work: number; short: number; long: number; every: number; sound: boolean; netPerWeek?: number; wake?: string; sleep?: string; sleepCfg?: Partial<SleepCfg> };
   projects: any; goals: any; vices: { list: any[] }; weeks: Record<string, any>; fitlog: any; famlog: any;
   work: { companies: Company[]; functions: string[]; goals: Record<string, { y: Record<string, Goal>; m: Record<string, Goal>; w: Record<string, Goal> }>; orders: Order[]; leads?: Lead[]; migrated?: boolean; unit?: string };
   net: { meetings: Meeting[] };
@@ -39,6 +39,7 @@ export type State = {
   personal: Personal;
   /** Read-only: written by the iPhone Shortcuts through the Apps Script `health` action. See lib/health.ts. */
   hlog: HLog;
+  looks: Looks;
   tasks: Task[]; focus: Focus[]; workouts: Workout[];
 };
 /** sleep: [startISO, endISO, value] from Apple Health. ev: [atISO, "open"|"close"|"focus-on"|"focus-off", app or focus name]. */
@@ -52,7 +53,7 @@ export type Routine = { id: string; name: string; items: { ex: string; sets: num
 export type Gym = { exercises: Exercise[]; routines: Routine[]; active: Workout | null; rest: number; photos?: any[]; vids?: Record<string, string> };
 export function blank(): State {
   return {
-    settings: { work: 25, short: 5, long: 15, every: 4, sound: true, netPerWeek: 3 },
+    settings: { work: 25, short: 5, long: 15, every: 4, sound: true, netPerWeek: 3, wake: "07:00", sleep: "23:00" },
     projects: { sites: [], weekGoals: {}, receivablesGoal: "" },
     goals: { turnoverTarget: 100, biz: [], fitness: { targetKg: 72, targetLean: 90, weekly: { strength: 4, cardio: 3, mobility: 3, swim: 1, surf: 0, mma: 1 }, skills: [] }, family: { people: [], weddingTarget: 3, weddingSaved: 0, weddingSteps: [], villaBudget: 0, villaSaved: 0, villaSteps: [], outingEveryDays: 30, checkupEveryDays: 180, nextTrip: "" } },
     vices: { list: [] }, weeks: {}, fitlog: { body: [], sessions: [] }, famlog: { events: [] },
@@ -62,6 +63,7 @@ export function blank(): State {
     billing: null,
     personal: { assets: [], repeats: [], lists: [...PERSONAL_LISTS] },
     hlog: { sleep: [], ev: [] },
+    looks: { shots: [] },
     tasks: [], focus: [], workouts: [],
   };
 }
@@ -194,7 +196,9 @@ export type AssetKind = "house" | "property" | "car" | "bike" | "other";
 export const ASSET_KINDS: [AssetKind, string][] = [["house", "House / flat"], ["property", "Land / property"], ["car", "Car"], ["bike", "Bike"], ["other", "Other"]];
 export type Asset = { id: string; name: string; kind: AssetKind; detail?: string; notes?: string; docs?: Doc[]; created?: string; archived?: boolean };
 /** A chore that comes back. `from`: "done" counts the gap from when you last did it (haircut, car wash); "due" keeps fixed dates (insurance, property tax). */
-export type Repeat = { id: string; title: string; asset?: string | null; list?: string | null; every: number; unit: "d" | "w" | "m" | "y"; from: "done" | "due"; next: string; last?: string | null; lead?: number; q?: number; paused?: boolean; made?: string };
+export type Repeat = { id: string; title: string; asset?: string | null; list?: string | null; every: number; unit: "d" | "w" | "m" | "y"; from: "done" | "due"; next: string; last?: string | null; lead?: number; q?: number; paused?: boolean; made?: string;
+  /** Looks routines: body area, checklist steps, time of day, roll past missed days, wake-up selfie. */
+  area?: string | null; steps?: string[]; start?: string | null; roll?: boolean; selfie?: boolean };
 export type Personal = { assets: Asset[]; repeats: Repeat[]; lists: string[] };
 export const UNIT_LABEL: Record<Repeat["unit"], [string, string]> = { d: ["day", "days"], w: ["week", "weeks"], m: ["month", "months"], y: ["year", "years"] };
 export const everyText = (r: Pick<Repeat, "every" | "unit">) => r.every === 1 ? `Every ${UNIT_LABEL[r.unit][0]}` : `Every ${r.every} ${UNIT_LABEL[r.unit][1]}`;
@@ -223,12 +227,17 @@ export const repeatTitle = (S: State, r: Repeat) => { const a = assetOf(S, r.ass
 export function runRepeats(S: State, today = todayStr()): boolean {
   let changed = false; if (!S.personal) return false;
   for (const r of S.personal.repeats) {
+    if (r.roll && r.next < today && !S.tasks.some((t) => t.ref?.rep === r.id && t.ref?.due === r.next && t.done)) {
+      // a missed day of a daily routine: drop that day's task and pick up again today
+      S.tasks = S.tasks.filter((t) => !(t.ref?.rep === r.id && t.ref?.due === r.next && !t.done));
+      let n = r.next; while (n < today) n = addEvery(n, r.every, r.unit); r.next = n; changed = true;
+    }
     const mine = S.tasks.filter((t) => t.ref?.rep === r.id && t.ref?.due === r.next);
     const done = mine.find((t) => t.done);
     if (done) { const d = (done.doneAt || new Date().toISOString()).slice(0, 10); r.last = d; let n = addEvery(r.from === "done" ? d : r.next, r.every, r.unit); while (r.from === "due" && n <= d && n < "2100") n = addEvery(n, r.every, r.unit); r.next = n; changed = true; continue; }
     if (r.paused || mine.length || r.made === r.next) continue; // made === next: its task was deleted, so don't bring it back
     if (addDays(r.next, -(r.lead || 0)) <= today) {
-      const t = newTask(S, repeatTitle(S, r), { p: "oth", asset: r.asset || null, list: r.list || null, date: r.next < today ? today : r.next, ref: { rep: r.id, due: r.next } } as Partial<Task>);
+      const t = newTask(S, repeatTitle(S, r), { p: "oth", asset: r.asset || null, list: r.list || null, date: r.next < today ? today : r.next, start: r.start || null, est: r.start ? 15 : null, ref: { rep: r.id, due: r.next } } as Partial<Task>);
       t.p = "oth"; if (r.q) setQ(t, r.q); r.made = r.next; changed = true;
     }
   }
@@ -258,3 +267,45 @@ export function taskContext(S: State, t: Task): string {
 }
 export const DURS = [15, 30, 45, 60, 90, 120, 180];
 export const endTime = (start: string, mins: number) => { const [h, m] = start.split(":").map(Number); const e = h * 60 + m + mins; return `${String(Math.floor(e / 60) % 24).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`; };
+
+/* ---------- looks: grooming routines (repeats with an area) + wake-up selfies ---------- */
+export type Looks = { shots: string[] };
+export const LOOKS_LIST = "Looks";
+export const LOOKS_AREAS: [string, string][] = [["skin", "Skin"], ["hair", "Hair"], ["beard", "Beard"], ["teeth", "Teeth"], ["body", "Body"], ["grooming", "Grooming"]];
+type LooksPreset = Preset & { area: string; steps?: string[]; start?: string | null; roll?: boolean; selfie?: boolean };
+const L = (area: string, title: string, every: number, unit: Repeat["unit"], steps: string[] = [], start: string | null = null, extra: Partial<LooksPreset> = {}): LooksPreset => {
+  const daily = unit === "d" && every === 1;
+  return { title, every, unit, from: daily ? "due" : "done", list: LOOKS_LIST, lead: 0, area, steps, start, roll: daily, ...extra };
+};
+export const LOOKS_PRESETS: LooksPreset[] = [
+  L("skin", "Wake-up selfie", 1, "d", [], "07:00", { selfie: true }),
+  L("skin", "Morning skincare", 1, "d", ["Cleanser", "Vitamin C serum", "Moisturiser", "Sunscreen SPF 50"], "07:15"),
+  L("skin", "Night skincare", 1, "d", ["Cleanser", "Treatment (retinol or niacinamide)", "Night moisturiser", "Lip balm"], "22:00"),
+  L("teeth", "Brush and floss", 1, "d", ["Floss", "Brush 2 minutes", "Tongue scraper"], "22:15"),
+  L("skin", "Exfoliate", 3, "d", ["Gentle scrub or AHA/BHA", "Moisturise after"]),
+  L("skin", "Face mask", 1, "w", ["Clay or hydrating mask, 10 to 15 min"]),
+  L("hair", "Hair wash and condition", 2, "d", ["Shampoo", "Conditioner", "Leave-in or styling cream"]),
+  L("hair", "Hair oil massage", 1, "w", ["Warm oil, 5 min scalp massage", "Leave 1 hour, then wash"]),
+  L("hair", "Haircut", 4, "w"),
+  L("beard", "Beard trim and shape", 1, "w", ["Trim to length", "Clean up neckline and cheeks", "Beard oil"]),
+  L("grooming", "Brows, nose and ear hair", 2, "w"),
+  L("grooming", "Trim nails", 2, "w", ["Fingernails", "Toenails"]),
+  L("body", "Body scrub", 1, "w"),
+];
+export const looksRepeats = (S: State) => S.personal.repeats.filter((r) => r.area);
+export function addLooksRoutine(S: State, p: Partial<LooksPreset> & { title: string; next?: string }) {
+  const unit = p.unit || "d", every = p.every || 1, daily = unit === "d" && every === 1;
+  return addRepeat(S, { list: LOOKS_LIST, lead: 0, from: daily ? "due" : "done", roll: daily, ...p, unit, every } as any);
+}
+/** The wake-up selfie was taken: remember the day and tick the selfie routine's task. */
+export function markSelfie(S: State, day = todayStr()) {
+  if (!S.looks) S.looks = { shots: [] };
+  if (!S.looks.shots.includes(day)) S.looks.shots = [...S.looks.shots, day].sort().slice(-800);
+  if (day === todayStr()) for (const r of S.personal.repeats) if (r.selfie && r.next <= day) doRepeatNow(S, r);
+}
+/** Days in a row with a wake-up selfie, counting back from today (or yesterday, if today's isn't taken yet). */
+export function shotStreak(days: Iterable<string>, today = todayStr()) {
+  const set = new Set(days); let d = set.has(today) ? today : addDays(today, -1), n = 0;
+  while (set.has(d)) { n++; d = addDays(d, -1); }
+  return n;
+}

@@ -12,8 +12,6 @@ import { PlanPopover, TaskRow } from "@/components/TaskRow";
 import { setUI, useUI } from "@/components/ui-state";
 import { ChevronLeft, ChevronRight, Play, Sparkles, Users, X } from "lucide-react";
 
-const SleepCard = React.lazy(() => import("./Health").then((m) => ({ default: m.SleepCard })));
-
 export function Today() {
   useStore(); const ui = useUI();
   const d = ui.day, isToday = d === todayStr();
@@ -60,7 +58,6 @@ export function Today() {
                 </div>) : <div key={n} className="flex items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-sm text-muted-foreground"><span className="w-5 text-center text-xl font-bold num">{n}</span>Star (☆) a task to put it here.</div>; })}
             </CardContent>
           </Card>
-          {isToday && <React.Suspense fallback={null}><SleepCard compact /></React.Suspense>}
           {doNow.length > 0 && <Card className="border-q1/40">
             <CardHeader className="pb-1"><CardTitle className="text-base">Do now <span className="text-sm font-normal text-muted-foreground">Q1 tasks without a day</span></CardTitle></CardHeader>
             <CardContent className="pb-3">{doNow.map((t) => (

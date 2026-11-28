@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { blank, type State, migrate, seedGym, runRepeats } from "./model";
 
-const FIXED = ["settings", "projects", "goals", "vices", "weeks", "fitlog", "famlog", "work", "net", "gym", "billing", "personal", "hlog"] as const;
+const FIXED = ["settings", "projects", "goals", "vices", "weeks", "fitlog", "famlog", "work", "net", "gym", "billing", "personal", "looks", "hlog"] as const;
 /** Records only the Apps Script writes (iPhone Shortcuts). The planner reads them and never sends them back. */
 const READONLY = new Set<string>(["hlog"]);
 const LS_DOCS = "lp2-docs", LS_DIRTY = "lp2-dirty", LS_CFG = "lp-sheet";

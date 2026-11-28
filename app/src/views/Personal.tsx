@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { S, update, useStore, toast } from "@/lib/store";
-import { ASSET_KINDS, ASSET_PRESETS, PERSONAL_PRESETS, UNIT_LABEL, addRepeat, assetOf, doRepeatNow, everyText, personalTasks, skipRepeat, type Asset, type AssetKind, type Repeat } from "@/lib/model";
+import { LOOKS_LIST, ASSET_KINDS, ASSET_PRESETS, PERSONAL_PRESETS, UNIT_LABEL, addRepeat, assetOf, doRepeatNow, everyText, personalTasks, skipRepeat, type Asset, type AssetKind, type Repeat } from "@/lib/model";
 import { addDays, daysBetween, fmtDay, todayStr, uid } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,12 +158,12 @@ export function Personal() {
   const pick = (v: string) => { setSel(v); try { localStorage.setItem("lp2-plist", v); } catch {} };
   const [adding, setAdding] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
-  const all = personalTasks(S);
+  const all = personalTasks(S).filter((t) => t.list !== LOOKS_LIST); // looks routines live on the Looks page
   const openAll = all.filter((t) => !t.done);
   const inSel = (t: { list?: string | null }) => sel === "all" || (sel === "_none" ? !t.list : t.list === sel);
   const open = openAll.filter(inSel).sort((a, b) => (a.date || a.week || "9").localeCompare(b.date || b.week || "9") || (a.created || "").localeCompare(b.created || ""));
   const today = todayStr(); const soon = addDays(today, 30);
-  const reps = [...P.repeats].sort((a, b) => a.next.localeCompare(b.next));
+  const reps = P.repeats.filter((r) => !r.area).sort((a, b) => a.next.localeCompare(b.next));
   const upcoming = reps.filter((r) => r.next <= soon), later = reps.filter((r) => r.next > soon);
   const [showLater, setShowLater] = React.useState(false);
   const doneRecent = all.filter((t) => t.done && inSel(t)).sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || "")).slice(0, 10);

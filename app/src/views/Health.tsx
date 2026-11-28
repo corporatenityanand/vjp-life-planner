@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { CFG, S, refresh, toast, update, useStore } from "@/lib/store";
-import { Night, Flow, flows, freeStreak, nights, phoneTracking, sleepCfg, wakeStreak, SLEEP_DEFAULT } from "@/lib/health";
+import { Night, Flow, flows, freeStreak, nights, phoneTracking, sleepCfg, wakeStreak } from "@/lib/health";
 import { addDays, fmtDay, fmtDT, hm, minToTime, pad, todayStr, timeToMin } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,7 +87,7 @@ export function SleepCard({ compact }: { compact?: boolean }) {
 }
 function SleepSettings() {
   const cfg = sleepCfg(S);
-  const set = (p: Partial<typeof cfg>) => update((S) => { S.settings.sleep = { ...SLEEP_DEFAULT, ...(S.settings.sleep || {}), ...p }; });
+  const set = (p: Partial<typeof cfg>) => update((S) => { const { wake, ...rest } = p; if (wake) S.settings.wake = wake; if (Object.keys(rest).length) S.settings.sleepCfg = { ...(S.settings.sleepCfg || {}), ...rest }; });
   return (
     <Card><CardHeader className="pb-2"><CardTitle className="text-base">Targets</CardTitle></CardHeader>
       <CardContent className="grid grid-cols-3 gap-3 sm:max-w-md">

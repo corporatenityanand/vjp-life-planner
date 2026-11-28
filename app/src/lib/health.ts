@@ -6,7 +6,8 @@ import type { HLog, SleepCfg, State, Workout } from "./model";
 import { addDays, timeToMin, ymd } from "./date";
 
 export const SLEEP_DEFAULT: SleepCfg = { wake: "07:00", goal: 7.5, tol: 15 };
-export const sleepCfg = (S: State): SleepCfg => ({ ...SLEEP_DEFAULT, ...(S.settings.sleep || {}) });
+/** Wake target is shared with the Dashboard clock (settings.wake); goal and leeway live in settings.sleepCfg. */
+export const sleepCfg = (S: State): SleepCfg => ({ ...SLEEP_DEFAULT, ...(S.settings.sleepCfg || {}), wake: S.settings.wake || SLEEP_DEFAULT.wake });
 
 type Span = [number, number];
 /** Apple Health sleep values: text ("In Bed", "Core", "Deep", "REM", "Awake", "Asleep"…) or HealthKit numbers (0 in bed, 2 awake, else asleep). */
