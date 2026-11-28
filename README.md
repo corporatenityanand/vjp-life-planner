@@ -39,3 +39,7 @@ Data model added in v2: `work` (companies, functions, goals per year/month/week,
 tasks gain `company`, `fn`, `order`, `week`. On first load v2 moves the v1 `projects` sites into sales orders and their open items into tasks
 (the `projects` record is left untouched as a backup).
 - Fitness: `gym` record (exercise library, routines, the workout in progress, rest timer) and finished workouts in monthly `gym-YYYY-MM` records.
+
+## iPhone: sleep and phone-free workouts
+
+Apple Health and Screen Time can't be read by a web app, so iPhone Shortcuts post to the Apps Script (`health` action) and the planner reads the `hlog` row (read-only). Setup: [HEALTH-SETUP.md](HEALTH-SETUP.md). Results: Fitness › Sleep, and the sleep card on Today.

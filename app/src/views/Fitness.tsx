@@ -18,6 +18,7 @@ import { Empty, PageHead, Stat } from "@/components/bits";
 import { ExDetailHost, LibraryTab, openExDetail } from "./ExLibrary";
 import { WorkoutBuilder, BItem } from "./Builder";
 import { Programs } from "./Programs";
+import { SleepTab, FlowBanner } from "./Health";
 import { BookOpen, Info, Check, ChevronDown, ChevronUp, Dumbbell, MoreHorizontal, Pencil, Play, Plus, Search, Timer, Trash2, Trophy, X } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, ReferenceLine } from "recharts";
 
@@ -110,6 +111,7 @@ function ActiveWorkout({ w }: { w: Workout }) {
           <Button variant="brand" onClick={finish}><Check />Finish</Button>
         </CardContent>
       </Card>
+      <FlowBanner />
       {w.ex.map((e, i) => <ExerciseBlock key={e.id} w={w} e={e} idx={i} />)}
       {!w.ex.length && <Empty>Add your first exercise.</Empty>}
       <Button variant="outline" className="w-full" size="lg" onClick={() => setPick(true)}><Plus />Add exercise</Button>
@@ -294,17 +296,18 @@ export function Fitness() {
   useStore();
   const [tab, setTab] = React.useState(() => { try { return localStorage.getItem("lp2-fittab") || "workout"; } catch { return "workout"; } });
   const active = S.gym.active;
-  React.useEffect(() => { const f = () => setTab("workout"); window.addEventListener("lp-fittab", f); return () => window.removeEventListener("lp-fittab", f); }, []);
+  React.useEffect(() => { const f = () => setTab("workout"); window.addEventListener("lp-fittab", f); const g = () => setTab("sleep"); window.addEventListener("lp-fittab-sleep", g); return () => { window.removeEventListener("lp-fittab", f); window.removeEventListener("lp-fittab-sleep", g); }; }, []);
   return (
     <div>
       <PageHead title="Fitness" sub="Train, log every set, watch the numbers go up." />
       <Tabs value={tab} onValueChange={(v) => { setTab(v); try { localStorage.setItem("lp2-fittab", v); } catch {} }}>
-        <TabsList className="mb-1 grid w-full grid-cols-5 sm:inline-flex sm:w-auto"><TabsTrigger className="px-1 sm:px-3" value="workout">{active ? <span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> : null}Workout</TabsTrigger><TabsTrigger className="px-1 sm:px-3" value="library"><BookOpen className="hidden h-3.5 w-3.5 sm:block" />Library</TabsTrigger><TabsTrigger className="px-1 sm:px-3" value="progress">Progress</TabsTrigger><TabsTrigger className="px-1 sm:px-3" value="history">History</TabsTrigger><TabsTrigger className="px-1 sm:px-3" value="body">Body</TabsTrigger></TabsList>
+        <TabsList className="mb-1 grid w-full grid-cols-6 sm:inline-flex sm:w-auto"><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="workout">{active ? <span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> : null}Workout</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="library"><BookOpen className="hidden h-3.5 w-3.5 sm:block" />Library</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="progress">Progress</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="history">History</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="body">Body</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="sleep">Sleep</TabsTrigger></TabsList>
         <TabsContent value="workout">{active ? <ActiveWorkout w={active} /> : <WorkoutHome />}</TabsContent>
         <TabsContent value="library"><LibraryTab /></TabsContent>
         <TabsContent value="progress"><ProgressTab /></TabsContent>
         <TabsContent value="history"><HistoryTab /></TabsContent>
         <TabsContent value="body"><BodyTab /></TabsContent>
+        <TabsContent value="sleep"><SleepTab /></TabsContent>
       </Tabs>
       <RestBar />
       <ExDetailHost />

@@ -4,7 +4,9 @@
 import { useSyncExternalStore } from "react";
 import { blank, type State, migrate, seedGym, runRepeats } from "./model";
 
-const FIXED = ["settings", "projects", "goals", "vices", "weeks", "fitlog", "famlog", "work", "net", "gym", "billing", "personal", "looks"] as const;
+const FIXED = ["settings", "projects", "goals", "vices", "weeks", "fitlog", "famlog", "work", "net", "gym", "billing", "personal", "looks", "hlog"] as const;
+/** Records only the Apps Script writes (iPhone Shortcuts). The planner reads them and never sends them back. */
+const READONLY = new Set<string>(["hlog"]);
 const LS_DOCS = "lp2-docs", LS_DIRTY = "lp2-dirty", LS_CFG = "lp-sheet";
 const isObj = (x: any) => x && typeof x === "object" && !Array.isArray(x);
 export const canon = (x: any) => JSON.stringify(x, (_k, v) => (isObj(v) ? Object.keys(v).sort().reduce((o: any, kk) => ((o[kk] = v[kk]), o), {}) : v));
@@ -60,7 +62,7 @@ function setSync(m: SyncMode, extra?: string) { sync.mode = m; sync.err = extra 
 function saveDirty() { try { localStorage.setItem(LS_DIRTY, JSON.stringify([...DIRTY])); } catch {} }
 function cacheLocal() { try { localStorage.setItem(LS_DOCS, JSON.stringify(toDocs(S))); } catch (e: any) { lastErr = "browser storage: " + e.message; } }
 function snapCur() { const m = toDocs(S); cur = {}; for (const k in m) cur[k] = canon(m[k]); }
-function markDirty() { const m = toDocs(S); let ch = false; for (const k in m) { const j = canon(m[k]); if (cur[k] !== j) { cur[k] = j; known.add(k); if (!DIRTY.has(k)) { DIRTY.add(k); ch = true; } } } if (ch) saveDirty(); }
+function markDirty() { const m = toDocs(S); let ch = false; for (const k in m) { if (READONLY.has(k)) continue; const j = canon(m[k]); if (cur[k] !== j) { cur[k] = j; known.add(k); if (!DIRTY.has(k)) { DIRTY.add(k); ch = true; } } } if (ch) saveDirty(); }
 
 let saveTimer: any = null;
 /** Mutate state, then cache, mark unsaved and schedule an autosave. */
@@ -96,7 +98,7 @@ export async function pushNow(manual: boolean) {
   if (!CFG) { if (manual) toast("Connect your Google Sheet first (Review → Your data)."); return; }
   if (inFlight) { again = true; return; }
   clearTimeout(saveTimer);
-  const m = toDocs(S); const keys = [...DIRTY].filter((k) => m[k]);
+  const m = toDocs(S); const keys = [...DIRTY].filter((k) => m[k] && !READONLY.has(k));
   if (!keys.length) { setSync("synced"); if (manual) toast("Already saved. Nothing new to store."); return; }
   const docs: any = {}; const sent: any = {};
   keys.forEach((k) => { docs[k] = m[k]; sent[k] = canon(m[k]); });
@@ -124,13 +126,21 @@ export async function connect() {
       // A device connecting for the first time must never push its own (usually empty) copy over the Sheet.
       // If the Sheet already has data, start from the Sheet; if the Sheet is empty, send this device's data up.
       if (Object.keys(remote).length) { S = blank(); cur = {}; DIRTY.clear(); }
-      else { for (const k in toDocs(S)) DIRTY.add(k); }
+      else { for (const k in toDocs(S)) if (!READONLY.has(k)) DIRTY.add(k); }
       saveDirty(); firstLoad = false; try { localStorage.removeItem(LS_FIRST); } catch {}
     }
-    applyRemote(remote); dbReady = true; lastErr = "";
+    applyRemote(remote); dbReady = true; lastErr = ""; lastPull = Date.now();
     runMigrate();
     if (DIRTY.size) pushNow(false); else setSync("synced");
   } catch (e: any) { lastErr = e.message || String(e); setSync("error", "couldn't load from Sheet (" + lastErr + ")"); }
+}
+let lastPull = 0;
+/** Pull the Sheet again (new sleep or phone data from the iPhone Shortcuts, edits from another device). Unsaved records here still win. */
+export async function refresh(force = false) {
+  if (!CFG || !dbReady || inFlight || (!force && Date.now() - lastPull < 60000)) return;
+  lastPull = Date.now();
+  try { const j = await callSheet("GET"); applyRemote(j.docs || {}); emit(); if (force) toast("Updated from your Google Sheet."); }
+  catch (e: any) { if (force) toast("Couldn't refresh: " + (e.message || e)); }
 }
 function runMigrate() { const m = migrate(S); const g = seedGym(S); const r = runRepeats(S); if (m || g || r) update(() => {}); else emit(); if (m) toast("Moved your projects into the new Companies and Sales orders layout."); }
 export function setConfig(c: { url: string; token: string } | null) {

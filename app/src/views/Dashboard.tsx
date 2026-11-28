@@ -6,10 +6,10 @@ import { addDays, DOWL, MONL, fmtDay, hm, pad, timeToMin, todayStr, ymd } from "
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { CompanyBadge } from "@/components/bits";
 import { setUI } from "@/components/ui-state";
 import { stats } from "@/views/Quit";
+import { flows, freeStreak, nights, phoneTracking, sleepCfg, wakeStreak } from "@/lib/health";
 import { AlarmClock, ArrowRight, Camera, Clock3, Play, Smartphone, Sparkles } from "lucide-react";
 
 /* Dashboard: the "am I in flow?" screen. A big clock (time blindness), the day's remaining hours, what's on now and next,
@@ -117,14 +117,37 @@ function StreakRings({ vices, now }: { vices: any[]; now: Date }) {
     </a>);
 }
 
-function SoonTile({ icon: I, title, target, body, tone }: { icon: any; title: string; target: string; body: string; tone: string }) {
+
+const toSleepTab = () => { try { localStorage.setItem("lp2-fittab", "sleep"); } catch {} };
+function Strip({ cls }: { cls: (d: string) => string }) {
+  return <div className="mt-2 grid grid-cols-7 gap-1">{[...Array(7)].map((_, i) => { const d = addDays(todayStr(), i - 6); return <div key={i} className="text-center"><i className={cn("block h-6 rounded-md", cls(d) || "border border-dashed")} /><span className="text-[10px] text-muted-foreground">{fmtDay(d).slice(0, 2)}</span></div>; })}</div>;
+}
+/** Wake-up vs target, from Apple Health sleep the iPhone Shortcut posts (lib/health.ts). */
+function WakeTile() {
+  const cfg = sleepCfg(S), ns = nights(S.hlog, cfg), t = todayStr(), by = new Map(ns.map((n) => [n.date, n])), n = by.get(t);
+  const streak = wakeStreak(ns, t), has = (S.hlog.sleep || []).length > 0;
+  const late = (x: number) => (x > 0 ? `${hm(x)} late` : `${hm(-x)} early`);
   return (
-    <div className="rounded-xl border bg-card p-4" data-testid="soon">
-      <div className="flex items-center gap-2"><span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", tone)}><I className="h-4 w-4" /></span><div className="mr-auto font-semibold">{title}</div><Badge variant="outline" className="text-[10px]">Coming next</Badge></div>
-      <div className="mt-3 text-2xl font-bold tracking-tight text-muted-foreground/70 num">{target}</div>
-      <div className="mt-2 grid grid-cols-7 gap-1">{[...Array(7)].map((_, i) => { const d = addDays(todayStr(), i - 6); return <div key={i} className="text-center"><i className="block h-6 rounded-md border border-dashed" /><span className="text-[10px] text-muted-foreground">{fmtDay(d).slice(0, 2)}</span></div>; })}</div>
-      <p className="mt-2 text-xs text-muted-foreground">{body}</p>
-    </div>);
+    <a href="#fitness" onClick={toSleepTab} className="block rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30" data-testid="wake-tile">
+      <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/15 text-brand"><AlarmClock className="h-4 w-4" /></span><div className="mr-auto font-semibold">Wake-up</div><span className="text-xs text-muted-foreground">Target {fmt12(timeToMin(cfg.wake)!)}</span></div>
+      {n ? <div className="mt-3 flex items-baseline gap-1.5"><span className={cn("text-2xl font-bold tracking-tight num", n.wakeOk ? "text-emerald-600 dark:text-emerald-400" : n.wakeDiff > 0 ? "text-destructive" : "")}>{fmt12(Math.round((n.wake - new Date(t + "T00:00").getTime()) / 60e3))}</span><span className="text-sm text-muted-foreground">{n.wakeOk ? "on time" : late(n.wakeDiff)} · slept {hm(n.asleep)}</span></div>
+        : <div className="mt-3 flex items-baseline gap-1.5"><span className="text-2xl font-bold tracking-tight num">{streak}</span><span className="text-sm text-muted-foreground">day on-time streak</span></div>}
+      <Strip cls={(d) => { const x = by.get(d); return x ? (x.wakeOk ? "bg-emerald-500" : x.wakeDiff > 0 ? "bg-destructive" : "bg-brand") : ""; }} />
+      <p className="mt-2 text-xs text-muted-foreground">{!has ? "Connect the iPhone sleep Shortcut (Fitness › Sleep) to fill this in." : n ? `${streak} day on-time streak. ${n.sleepOk ? "Sleep goal met." : `${hm(-n.sleepDiff)} short of your sleep goal.`}` : "Today's sleep isn't in yet. Open Ultrahuman to sync it."}</p>
+    </a>);
+}
+/** Phone opens during workouts, from the app-open and Focus Shortcuts (lib/health.ts). */
+function PhoneTile() {
+  const fs = flows(S).filter((f) => !f.live), streak = freeStreak(flows(S)), on = phoneTracking(S);
+  const day = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const last = fs[0];
+  return (
+    <a href="#fitness" onClick={toSleepTab} className="block rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30" data-testid="phone-tile">
+      <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fit/15 text-fit"><Smartphone className="h-4 w-4" /></span><div className="mr-auto font-semibold">Phone-free workouts</div></div>
+      <div className="mt-3 flex items-baseline gap-1.5"><span className="text-2xl font-bold tracking-tight num">{streak}</span><span className="text-sm text-muted-foreground">in a row</span></div>
+      <Strip cls={(d) => { const x = fs.filter((f) => day(f.start) === d); return !x.length ? "" : x.every((f) => f.free) ? "bg-emerald-500" : "bg-destructive"; }} />
+      <p className="mt-2 text-xs text-muted-foreground">{!on ? "Connect the app-open Shortcut (Fitness › Sleep) so phone checks during workouts count." : last ? (last.free ? `Last workout: phone-free.` : `Last workout: ${last.checks} phone ${last.checks === 1 ? "check" : "checks"}, ${hm(last.screenMin)}.`) : "No workouts yet."}</p>
+    </a>);
 }
 
 function LooksTile() {
@@ -144,7 +167,6 @@ function LooksTile() {
 export function Dashboard() {
   useStore(); const now = useNow();
   const vices = S.vices.list;
-  const wake = fmt12(timeToMin(S.settings.wake || "07:00")!);
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
@@ -155,8 +177,8 @@ export function Dashboard() {
         <div className="mb-2 flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand" /><h2 className="font-semibold">Streaks and routine</h2></div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <StreakRings vices={vices} now={now} />
-          <SoonTile icon={AlarmClock} title="Wake-up" target={`Target ${wake}`} tone="bg-brand/15 text-brand" body="Will show each morning whether you woke on time, and if you under- or overslept, from Apple Health sleep data." />
-          <SoonTile icon={Smartphone} title="Phone-free workouts" target="0 min on phone" tone="bg-fit/15 text-fit" body="Will show screen time during each workout from iPhone Screen Time, so training stays in flow." />
+          <WakeTile />
+          <PhoneTile />
           <LooksTile />
         </div>
       </section>
