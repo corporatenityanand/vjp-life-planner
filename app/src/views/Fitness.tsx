@@ -19,6 +19,7 @@ import { ExDetailHost, LibraryTab, openExDetail } from "./ExLibrary";
 import { WorkoutBuilder, BItem } from "./Builder";
 import { Programs } from "./Programs";
 import { SleepTab, FlowBanner } from "./Health";
+import { ActivityTab, BodyCompTab, HeartTab, MetricHost, OverviewTab } from "./BodyHub";
 import { BookOpen, Info, Check, ChevronDown, ChevronUp, Dumbbell, MoreHorizontal, Pencil, Play, Plus, Search, Timer, Trash2, Trophy, X } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, ReferenceLine } from "recharts";
 
@@ -259,56 +260,26 @@ function HistoryTab() {
     </div>);
 }
 
-/* ---------- body ---------- */
-const FIT_TYPES: [string, string][] = [["strength", "Strength"], ["cardio", "Cardio"], ["mobility", "Mobility"], ["swim", "Swim"], ["surf", "Surf"], ["mma", "MMA"]];
-function BodyTab() {
-  useStore();
-  const F = S.goals.fitness; const body = [...S.fitlog.body].sort((a: any, b: any) => (a.date < b.date ? -1 : 1)); const last = body[body.length - 1];
-  const [d, setD] = React.useState(todayStr()); const [w, setW] = React.useState(""); const [l, setL] = React.useState("");
-  const ws = weekStart(todayStr()), we = addDays(ws, 6);
-  const sess = S.fitlog.sessions.filter((s: any) => s.date >= ws && s.date <= we);
-  const gymN = S.workouts.filter((x) => x.end && x.start.slice(0, 10) >= ws && x.start.slice(0, 10) <= we).length;
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card><CardHeader className="pb-2"><CardTitle className="text-base">Body</CardTitle><CardDescription>Target {F.targetKg} kg at {F.targetLean}% lean mass.</CardDescription></CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-6"><div><div className="text-xs text-muted-foreground">Weight</div><div className="text-3xl font-bold num">{last ? last.kg : "–"}<span className="text-sm font-normal text-muted-foreground"> / {F.targetKg} kg</span></div></div><div><div className="text-xs text-muted-foreground">Lean mass</div><div className="text-3xl font-bold num">{last?.lean ? last.lean + "%" : "–"}<span className="text-sm font-normal text-muted-foreground"> / {F.targetLean}%</span></div></div></div>
-          {body.length > 1 ? <div className="h-[180px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={body.map((b: any) => ({ ...b, label: fmtDay(b.date) }))} margin={{ left: 0, right: 8 }}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" /><XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} /><YAxis width={36} domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} /><ReferenceLine y={F.targetKg} stroke="hsl(var(--fit))" strokeDasharray="4 4" /><Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} /><Line dataKey="kg" stroke="hsl(var(--fit))" strokeWidth={2.5} dot={{ r: 3 }} /></LineChart></ResponsiveContainer></div> : <p className="text-sm text-muted-foreground">Log your weight a few times to see the trend.</p>}
-          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!+w) return toast("Enter your weight in kg."); update((S) => { S.fitlog.body = S.fitlog.body.filter((b: any) => b.date !== d); S.fitlog.body.push({ id: uid(), date: d || todayStr(), kg: +w, lean: +l || null }); }); setW(""); setL(""); toast("Logged."); }}>
-            <Input type="date" value={d} onChange={(e) => setD(e.target.value)} className="w-auto" /><Input inputMode="decimal" type="number" step="0.1" value={w} onChange={(e) => setW(e.target.value)} placeholder="kg" className="w-24" /><Input inputMode="decimal" type="number" step="0.1" value={l} onChange={(e) => setL(e.target.value)} placeholder="lean %" className="w-24" /><Button type="submit" variant="outline">Log</Button>
-          </form>
-          <p className="text-xs text-muted-foreground">Face and body progress photos come next. They'll be stored in your Google Drive.</p>
-        </CardContent></Card>
-      <Card><CardHeader className="pb-2"><CardTitle className="text-base">This week's sessions</CardTitle><CardDescription>Gym workouts count as strength automatically. Tap + to log the rest.</CardDescription></CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-3 gap-2">{FIT_TYPES.map(([k, lab]) => { const n = sess.filter((s: any) => s.type === k).length + (k === "strength" ? gymN : 0), tg = +F.weekly[k] || 0; return (
-            <div key={k} className={cn("rounded-lg border p-2.5", tg && n >= tg && "border-transparent bg-emerald-600/15")}><div className="flex items-center text-xs">{lab}<button className="ml-auto rounded px-1.5 text-base leading-none hover:bg-accent" onClick={() => update((S) => S.fitlog.sessions.push({ id: uid(), date: todayStr(), type: k }))} title={`Log a ${lab} session`}>+</button></div><div className="font-mono text-lg font-bold num">{n}<span className="text-muted-foreground">/{tg}</span></div></div>); })}</div>
-          <details><summary className="cursor-pointer text-sm text-muted-foreground">Weekly targets</summary><div className="mt-2 flex flex-wrap gap-2">{FIT_TYPES.map(([k, lab]) => <label key={k} className="flex items-center gap-1.5 text-xs">{lab}<Input type="number" min={0} className="h-8 w-14" defaultValue={+F.weekly[k] || 0} onBlur={(e) => update((S) => (S.goals.fitness.weekly[k] = +e.target.value || 0))} /></label>)}</div></details>
-          <div><div className="mb-2 text-sm font-semibold">Skills to learn</div>
-            {(F.skills || []).map((sk: any, i: number) => { const done = (sk.steps || []).filter((x: any) => x.d).length, all = (sk.steps || []).length; return (
-              <details key={i} className="border-t py-2"><summary className="flex cursor-pointer items-center gap-2 text-sm"><b>{sk.name}</b><span className="text-xs text-muted-foreground num">{done}/{all}</span><Progress value={all ? (done / all) * 100 : 0} className="ml-auto h-1.5 w-24" indicatorClassName="bg-fit" /></summary>
-                <div className="mt-2 space-y-1.5">{(sk.steps || []).map((st: any, j: number) => <label key={j} className="flex items-center gap-2 text-sm"><Checkbox checked={!!st.d} onCheckedChange={(v) => update(() => (st.d = !!v))} /><span className={cn(st.d && "text-muted-foreground line-through")}>{st.t}</span></label>)}</div></details>); })}</div>
-        </CardContent></Card>
-    </div>);
-}
-
 export function Fitness() {
   useStore();
-  const [tab, setTab] = React.useState(() => { try { return localStorage.getItem("lp2-fittab") || "workout"; } catch { return "workout"; } });
+  const [tab, setTab] = React.useState(() => { try { return localStorage.getItem("lp2-fittab") || "overview"; } catch { return "overview"; } });
   const active = S.gym.active;
   React.useEffect(() => { const f = () => setTab("workout"); window.addEventListener("lp-fittab", f); const g = () => setTab("sleep"); window.addEventListener("lp-fittab-sleep", g); return () => { window.removeEventListener("lp-fittab", f); window.removeEventListener("lp-fittab-sleep", g); }; }, []);
   return (
     <div>
-      <PageHead title="Fitness" sub="Train, log every set, watch the numbers go up." />
-      <Tabs value={tab} onValueChange={(v) => { setTab(v); try { localStorage.setItem("lp2-fittab", v); } catch {} }}>
-        <TabsList className="mb-1 grid w-full grid-cols-6 sm:inline-flex sm:w-auto"><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="workout">{active ? <span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> : null}Workout</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="library"><BookOpen className="hidden h-3.5 w-3.5 sm:block" />Library</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="progress">Progress</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="history">History</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="body">Body</TabsTrigger><TabsTrigger className="px-0 text-[12.5px] sm:px-3 sm:text-sm" value="sleep">Sleep</TabsTrigger></TabsList>
+      <PageHead title="Fitness" sub="Everything your ring, scale and phone measure about your body, in one place." />
+      <MetricHost><Tabs value={tab} onValueChange={(v) => { setTab(v); try { localStorage.setItem("lp2-fittab", v); } catch {} }}>
+        <div className="-mx-4 mb-1 overflow-x-auto px-4 sm:mx-0 sm:px-0"><TabsList className="inline-flex w-max"><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="overview">Overview</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="body">Body</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="heart">Heart</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="activity">Activity</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="sleep">Sleep</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="workout">{active ? <span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> : null}Workout</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="library"><BookOpen className="hidden h-3.5 w-3.5 sm:block" />Library</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="progress">Progress</TabsTrigger><TabsTrigger className="px-2.5 text-[12.5px] sm:px-3 sm:text-sm" value="history">History</TabsTrigger></TabsList></div>
+        <TabsContent value="overview"><OverviewTab /></TabsContent>
+        <TabsContent value="heart"><HeartTab /></TabsContent>
+        <TabsContent value="activity"><ActivityTab /></TabsContent>
         <TabsContent value="workout">{active ? <ActiveWorkout w={active} /> : <WorkoutHome />}</TabsContent>
         <TabsContent value="library"><LibraryTab /></TabsContent>
         <TabsContent value="progress"><ProgressTab /></TabsContent>
         <TabsContent value="history"><HistoryTab /></TabsContent>
-        <TabsContent value="body"><BodyTab /></TabsContent>
+        <TabsContent value="body"><BodyCompTab /></TabsContent>
         <TabsContent value="sleep"><SleepTab /></TabsContent>
-      </Tabs>
+      </Tabs></MetricHost>
       <RestBar />
       <ExDetailHost />
     </div>);

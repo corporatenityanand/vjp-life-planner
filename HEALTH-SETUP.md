@@ -1,16 +1,17 @@
-# Connect your iPhone: sleep and phone-free workouts
+# Connect your iPhone: sleep, body data and phone-free workouts
 
 The planner is a web app, and Apple doesn't let web apps read Apple Health or Screen Time. Screen Time has no export of any kind, even for App Store apps. So the iPhone **Shortcuts** app sends the data to your Google Sheet, and the planner reads it from there.
 
-You build four small automations, once. It takes about 10 minutes.
+You build a few small Shortcuts and automations, once. Sections 1–3 take about 10 minutes; section 4 (body data) about 10 more.
 
 | What | How it gets to the planner |
 |---|---|
 | Sleep (from the Ultrahuman ring) | Ultrahuman → Apple Health → a Shortcut posts last night's sleep to the Sheet |
 | Phone use during workouts | An automation posts each time a distracting app opens or closes |
 | Workouts you don't log in the planner | An automation posts when your **Fitness** Focus turns on and off |
+| Heart, activity and body composition (ring, FitDays scale, iPhone, later the Fitbit Air) | Every device writes to Apple Health → one Shortcut posts the day's numbers to the Sheet |
 
-The results show in **Fitness › Sleep**, and the sleep summary shows on **Today**.
+The results show in **Fitness** (Overview, Body, Heart, Activity, Sleep).
 
 ---
 
@@ -102,6 +103,65 @@ Turn the Fitness Focus on from Control Center when you start training. It also t
 
 ---
 
+## 4. Body data: heart, activity and the scale
+
+Every device you own (or plan to) already writes to Apple Health, so one Shortcut covers all of them. You never connect a device to the planner directly.
+
+| Device | What reaches Apple Health | Turn it on |
+|---|---|---|
+| Ultrahuman ring | Sleep, heart rate, resting heart rate, HRV, temperature, steps | Ultrahuman app → Profile → Apple Health → allow everything it offers |
+| FitDays scale | Weight, BMI, body fat %, lean body mass | FitDays app → **Me** → Settings → Apple Health (on some versions it's under *Third-party*) → allow all |
+| iPhone | Steps, distance, flights climbed | On by default |
+| Google Fitbit Air (when you buy it) | Steps, heart rate, sleep and more | Google Health app → **Connections → Apps and services → Apple Health** |
+
+**Check it worked:** open Health → Browse → Body Measurements → Weight → *Data Sources & Access*. FitDays should be listed. Do the same for Heart → Resting Heart Rate (Ultrahuman).
+
+**What FitDays can't send:** Apple Health has no place for muscle mass, bone mass, body water, visceral fat, protein, BMR or metabolic age. Type those into **Fitness › Body › Scale reading** after you weigh in (the boxes Apple Health already filled show a ✓ with the value). If FitDays doesn't offer Apple Health at all on your version, type weight, BMI and body fat there too.
+
+**Two devices measuring the same thing** (ring + Fitbit, or ring + iPhone steps): the planner takes the higher daily step count rather than adding them, and averages heart readings. Apple Health's own source priority (Browse → any metric → Data Sources & Access → Edit) doesn't affect the planner.
+
+### Make the Shortcut
+
+Go to Shortcuts → **+** and name it `Planner: body data`.
+
+1. Add **Find Health Samples**.
+   - Set **Type** to **Steps**.
+   - Add a filter: **Start Date** is in the last **3** days.
+   - If you see **Group By**, set it to **Day** (fewer samples, faster). Leave the limit off.
+2. Add **Add to Variable** and name the variable `Samples`.
+3. Repeat steps 1–2 for each type below. The quick way: long-press the Find Health Samples action → **Duplicate**, drag the copy below the Add to Variable, change its **Type**, then duplicate the Add to Variable too.
+   - Activity: **Active Energy**, **Walking + Running Distance**, **Exercise Minutes**, **Flights Climbed**
+   - Heart: **Resting Heart Rate**, **Heart Rate Variability**, **Walking Heart Rate Average**, **Cardio Fitness**, **Blood Oxygen**, **Respiratory Rate**
+   - Body: **Weight**, **Body Mass Index**, **Body Fat Percentage**, **Lean Body Mass**
+   - Optional: **Heart Rate** (gives a daily low–high range; the ring records a lot of these, so the Shortcut takes a few seconds longer). Group it by **Hour** if offered.
+   - Skip any type your iPhone doesn't list. Anything else you add still arrives and shows as "also received".
+4. Add **Repeat with Each** and set it to the `Samples` variable.
+5. Inside the repeat, add **Text** and build this line, with no spaces around the bars:
+   `Type|Start Date|End Date|Value|Unit|Source`
+   - Each word is a property of **Repeat Item**: insert Repeat Item, tap the blue token and pick the property. (If *Type* isn't offered, use *Name*.)
+   - For the two dates, set Date Format to **ISO 8601** and turn on **Include ISO 8601 Time**, as in the sleep Shortcut.
+6. After **End Repeat**, add **Combine Text**: Repeat Results, separator **New Lines**.
+7. Add **Get Contents of URL** (see the box at the top) with:
+   - `token` = your token
+   - `health` = `metrics`
+   - `samples` = **Combined Text**
+
+**First run (history):** change every "last 3 days" filter to **90 days** and run it once by hand (▶). Allow Health access for each type when iOS asks. You should see `{"ok":true,"kind":"metrics","added":…}`. Then set the filters back to 3 days. (Or leave it at 90 if it stays quick.)
+
+### Automate it
+
+1. **Morning:** open `Planner: sleep` and add **Run Shortcut → Planner: body data** at the end. It now runs whenever you close Ultrahuman.
+2. **After weighing in:** Automation → **+** → **App** → **FitDays**, tick **Is Closed** only, **Run Immediately**, turn off *Notify When Run*, pick `Planner: body data`.
+3. **Evening total:** Automation → **+** → **Time of Day** → **9:00 PM**, Daily, Run Immediately, `Planner: body data`. That catches the day's final step count (it only works if the phone is unlocked at 9, which is usually the case; the next morning's run fills it in otherwise).
+
+Re-running is safe. The Sheet keeps one summary per type, day and device, and a shorter re-post never overwrites a fuller day.
+
+### What the planner shows
+
+- **Overview:** steps today against your goal (10,000 to start, change it in Activity › Weekly targets), a recovery check (today's HRV and resting heart rate against your own 30-day usual), latest body numbers, sleep, and which devices have reported.
+- **Body:** weight against your 72 kg target, lean mass % (lean body mass ÷ weight) against 90%, every composition number with its trend, and the scale reading form.
+- **Heart / Activity:** trends for each metric. Tap any tile for 30-day, 90-day and 1-year charts.
+
 ## What it can and can't see
 
 - ✅ Each open of the apps you chose, and the time until you leave them, during a workout.
@@ -114,6 +174,7 @@ Turn the Fitness Focus on from Control Center when you start training. It also t
 
 - **Nothing arrives.** Run the Shortcut by hand and read the response. `Wrong token` means the token doesn't match. An HTML page instead of `{"ok":…}` means the web app isn't deployed for *Anyone*, or the URL is the old one. `Unknown health kind` means the `health` field is misspelled.
 - **Sleep arrives but is missing nights.** Open Ultrahuman first so it syncs, then run the Shortcut again.
-- **The planner shows old numbers.** Tap **Refresh** in Fitness › Sleep. The planner also refreshes whenever you come back to it, at most once a minute.
+- **A metric is missing.** Check that the Shortcut has a Find Health Samples for it, and that the device is allowed to write it (Health → Browse → the metric → Data Sources & Access).
+- **The planner shows old numbers.** Tap **Refresh** in Fitness › Overview or Sleep. The planner also refreshes whenever you come back to it, at most once a minute.
 
-Data format (for reference): the Sheet's Store tab has a row `hlog` with `{ sleep: [[start, end, value]], ev: [[at, kind, app]] }`. The planner reads it but never writes it. Sleep samples are kept for 180 days and phone events for 90 days.
+Data format (for reference): the Sheet's Store tab has a row `hlog` with `{ sleep: [[start, end, value]], ev: [[at, kind, app]], q: { metric: { day: { source: [count, sum, min, max, last] } } } }`. The planner reads it but never writes it. Sleep samples are kept for 180 days, phone events for 90 days, body composition for 800 days and other metrics for 370 days. Units are converted to kg, km, kcal and °C.
