@@ -30,15 +30,20 @@ export type Task = { id: string; t: string; p: string; date: string | null; week
   company?: string | null; fn?: string | null; order?: string | null; lead?: string | null; meeting?: string | null; est?: number | null; notes?: string; biz?: string | null; ref?: any; asset?: string | null; list?: string | null; start?: string | null };
 export type Focus = { id: string; at: string; mins: number; taskId?: string | null; p?: string; label?: string; company?: string | null; fn?: string | null; kind?: "focus" | "manual" | "meeting" };
 export type State = {
-  settings: { work: number; short: number; long: number; every: number; sound: boolean; netPerWeek?: number };
+  settings: { work: number; short: number; long: number; every: number; sound: boolean; netPerWeek?: number; sleep?: SleepCfg };
   projects: any; goals: any; vices: { list: any[] }; weeks: Record<string, any>; fitlog: any; famlog: any;
   work: { companies: Company[]; functions: string[]; goals: Record<string, { y: Record<string, Goal>; m: Record<string, Goal>; w: Record<string, Goal> }>; orders: Order[]; leads?: Lead[]; migrated?: boolean; unit?: string };
   net: { meetings: Meeting[] };
   gym: Gym;
   billing: import("./billing").Billing | null;
   personal: Personal;
+  /** Read-only: written by the iPhone Shortcuts through the Apps Script `health` action. See lib/health.ts. */
+  hlog: HLog;
   tasks: Task[]; focus: Focus[]; workouts: Workout[];
 };
+/** sleep: [startISO, endISO, value] from Apple Health. ev: [atISO, "open"|"close"|"focus-on"|"focus-off", app or focus name]. */
+export type HLog = { sleep: [string, string, string][]; ev: [string, string, string][]; sleepAt?: string; evAt?: string };
+export type SleepCfg = { wake: string; goal: number; tol: number };
 export type Exercise = { id: string; name: string; muscle: string; equip?: string; kind: "weight" | "bw" | "time"; custom?: boolean; lib?: string };
 export type WSet = { w?: number | null; r?: number | null; done?: boolean; warm?: boolean };
 export type WEx = { id: string; ex: string; sets: WSet[]; note?: string; target?: string };
@@ -56,6 +61,7 @@ export function blank(): State {
     gym: { exercises: [], routines: [], active: null, rest: 90 },
     billing: null,
     personal: { assets: [], repeats: [], lists: [...PERSONAL_LISTS] },
+    hlog: { sleep: [], ev: [] },
     tasks: [], focus: [], workouts: [],
   };
 }
