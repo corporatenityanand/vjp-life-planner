@@ -43,7 +43,9 @@ export type State = {
   tasks: Task[]; focus: Focus[]; workouts: Workout[];
 };
 /** sleep: [startISO, endISO, value] from Apple Health. ev: [atISO, "open"|"close"|"focus-on"|"focus-off", app or focus name]. */
-export type HLog = { sleep: [string, string, string][]; ev: [string, string, string][]; sleepAt?: string; evAt?: string };
+/** q: Apple Health quantities as daily summaries, q[slug][YYYY-MM-DD][source] = [count, sum, min, max, last] (see lib/body.ts). qu: unit per slug, qn: original type name. */
+export type HLog = { sleep: [string, string, string][]; ev: [string, string, string][]; sleepAt?: string; evAt?: string;
+  q?: Record<string, Record<string, Record<string, [number, number, number, number, number]>>>; qu?: Record<string, string>; qn?: Record<string, string>; qAt?: string };
 export type SleepCfg = { wake: string; goal: number; tol: number };
 export type Exercise = { id: string; name: string; muscle: string; equip?: string; kind: "weight" | "bw" | "time"; custom?: boolean; lib?: string };
 export type WSet = { w?: number | null; r?: number | null; done?: boolean; warm?: boolean };
