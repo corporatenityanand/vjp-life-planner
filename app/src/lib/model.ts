@@ -30,7 +30,7 @@ export type Task = { id: string; t: string; p: string; date: string | null; week
   company?: string | null; fn?: string | null; order?: string | null; lead?: string | null; meeting?: string | null; est?: number | null; notes?: string; biz?: string | null; ref?: any; asset?: string | null; list?: string | null; start?: string | null; checks?: number[] };
 export type Focus = { id: string; at: string; mins: number; taskId?: string | null; p?: string; label?: string; company?: string | null; fn?: string | null; kind?: "focus" | "manual" | "meeting" };
 export type State = {
-  settings: { work: number; short: number; long: number; every: number; sound: boolean; netPerWeek?: number };
+  settings: { work: number; short: number; long: number; every: number; sound: boolean; netPerWeek?: number; wake?: string; sleep?: string };
   projects: any; goals: any; vices: { list: any[] }; weeks: Record<string, any>; fitlog: any; famlog: any;
   work: { companies: Company[]; functions: string[]; goals: Record<string, { y: Record<string, Goal>; m: Record<string, Goal>; w: Record<string, Goal> }>; orders: Order[]; leads?: Lead[]; migrated?: boolean; unit?: string };
   net: { meetings: Meeting[] };
@@ -48,7 +48,7 @@ export type Routine = { id: string; name: string; items: { ex: string; sets: num
 export type Gym = { exercises: Exercise[]; routines: Routine[]; active: Workout | null; rest: number; photos?: any[]; vids?: Record<string, string> };
 export function blank(): State {
   return {
-    settings: { work: 25, short: 5, long: 15, every: 4, sound: true, netPerWeek: 3 },
+    settings: { work: 25, short: 5, long: 15, every: 4, sound: true, netPerWeek: 3, wake: "07:00", sleep: "23:00" },
     projects: { sites: [], weekGoals: {}, receivablesGoal: "" },
     goals: { turnoverTarget: 100, biz: [], fitness: { targetKg: 72, targetLean: 90, weekly: { strength: 4, cardio: 3, mobility: 3, swim: 1, surf: 0, mma: 1 }, skills: [] }, family: { people: [], weddingTarget: 3, weddingSaved: 0, weddingSteps: [], villaBudget: 0, villaSaved: 0, villaSteps: [], outingEveryDays: 30, checkupEveryDays: 180, nextTrip: "" } },
     vices: { list: [] }, weeks: {}, fitlog: { body: [], sessions: [] }, famlog: { events: [] },
