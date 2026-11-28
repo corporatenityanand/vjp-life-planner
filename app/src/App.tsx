@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TaskSheet } from "@/components/TaskSheet";
 import { MeetingDialog } from "@/components/MeetingDialog";
+import { Dashboard } from "@/views/Dashboard";
 import { Today } from "@/views/Today";
 import { Week } from "@/views/Week";
 import { Companies } from "@/views/Companies";
@@ -16,9 +17,10 @@ import { Review } from "@/views/Review";
 const Fitness = React.lazy(() => import("@/views/Fitness").then((m) => ({ default: m.Fitness })));
 import { Family } from "@/views/Family";
 import { Personal } from "@/views/Personal";
-import { CalendarDays, Building2, Handshake, Timer, ShieldCheck, LineChart, Sun, MoreHorizontal, Moon, Dumbbell, Save, Loader2, Heart, User } from "lucide-react";
+import { CalendarDays, Building2, Handshake, Timer, ShieldCheck, LineChart, Sun, MoreHorizontal, Moon, Dumbbell, Save, Loader2, Heart, User, LayoutDashboard } from "lucide-react";
 
 const ROUTES = [
+  { id: "dash", label: "Dashboard", short: "Home", icon: LayoutDashboard, C: Dashboard },
   { id: "today", label: "Today", icon: Sun, C: Today },
   { id: "week", label: "Week", icon: CalendarDays, C: Week },
   { id: "companies", label: "Companies", icon: Building2, C: Companies },
@@ -31,7 +33,7 @@ const ROUTES = [
   { id: "review", label: "Review", icon: LineChart, C: Review },
 ];
 const useHash = () => {
-  const get = () => { const h = location.hash.slice(1); return ROUTES.some((r) => r.id === h) ? h : "week"; };
+  const get = () => { const h = location.hash.slice(1); return ROUTES.some((r) => r.id === h) ? h : "dash"; };
   const [r, setR] = React.useState(get);
   React.useEffect(() => { const f = () => { setR(get()); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
   return r;
@@ -57,8 +59,8 @@ export default function App() {
     <div className="min-h-dvh pb-24 sm:pb-10">
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="container flex h-14 items-center gap-2 px-4 sm:px-6 2xl:px-8">
-          <a href="#week" className="mr-3 flex items-center gap-2 font-bold tracking-tight"><span className="flex gap-[3px]"><i className="h-2 w-2 rounded-[2px] bg-fin" /><i className="h-2 w-2 rounded-[2px] bg-fit" /><i className="h-2 w-2 rounded-[2px] bg-fam" /></span>VJP Life Planner</a>
-          <nav className="hidden items-center gap-0.5 xl:flex">
+          <a href="#dash" className="mr-3 flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tracking-tight"><span className="flex gap-[3px]"><i className="h-2 w-2 rounded-[2px] bg-fin" /><i className="h-2 w-2 rounded-[2px] bg-fit" /><i className="h-2 w-2 rounded-[2px] bg-fam" /></span>VJP Life Planner</a>
+          <nav className="hidden items-center gap-0.5 2xl:flex">
             {ROUTES.map((r) => <a key={r.id} href={"#" + r.id} className={cn("flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground", route === r.id && "bg-secondary text-foreground")}><r.icon className="h-4 w-4" />{r.short || r.label}</a>)}
           </nav>
           <div className="flex-1" />
@@ -67,7 +69,7 @@ export default function App() {
           <ThemeToggle />
           <Button size="sm" variant="brand" onClick={() => pushNow(true)} disabled={sync.saving}>{sync.saving ? <Loader2 className="animate-spin" /> : <Save />}Save</Button>
         </div>
-        <nav className="container hidden gap-0.5 overflow-x-auto px-4 pb-2 sm:flex xl:hidden">
+        <nav className="container hidden gap-0.5 overflow-x-auto px-4 pb-2 sm:flex 2xl:hidden">
           {ROUTES.map((r) => <a key={r.id} href={"#" + r.id} className={cn("flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground", route === r.id && "bg-secondary text-foreground")}><r.icon className="h-4 w-4" />{r.short || r.label}</a>)}
         </nav>
       </header>
