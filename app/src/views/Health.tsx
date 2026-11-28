@@ -29,7 +29,7 @@ export function sleepText(n: Night, goal: number, tol: number) {
 }
 
 /* ---------- sleep ---------- */
-export function SleepCard({ compact }: { compact?: boolean }) {
+export function SleepCard({ compact, targets = true }: { compact?: boolean; targets?: boolean }) {
   useStore();
   const cfg = sleepCfg(S), ns = nights(S.hlog, cfg), today = todayStr();
   const last = ns[ns.length - 1], isToday = last?.date === today;
@@ -82,7 +82,7 @@ export function SleepCard({ compact }: { compact?: boolean }) {
           <CardContent className="h-[220px] pl-0"><ResponsiveContainer width="100%" height="100%"><BarChart data={chart} margin={{ left: 0, right: 12, top: 8 }}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} /><XAxis dataKey="d" tick={ax} /><YAxis width={30} tick={ax} /><Tooltip cursor={{ fill: "hsl(var(--muted))" }} contentStyle={tip} formatter={(v: any) => [hm(v * 60), "asleep"]} />
             <ReferenceLine y={cfg.goal} stroke="hsl(var(--fin))" strokeDasharray="4 4" /><Bar isAnimationActive={false} dataKey="h" radius={[4, 4, 0, 0]}>{chart.map((c, i) => <Cell key={i} fill={c.ok ? "rgb(16 185 129)" : "hsl(var(--destructive))"} />)}</Bar></BarChart></ResponsiveContainer></CardContent></Card>
       </div>}
-      <SleepSettings />
+      {targets && <SleepSettings />}
     </div>);
 }
 function SleepSettings() {
