@@ -12,6 +12,8 @@ import { billsForOrder, lakh } from "@/lib/billing";
 import { QuickAdd } from "@/components/QuickAdd";
 import { TaskRow } from "@/components/TaskRow";
 import { setUI } from "@/components/ui-state";
+import { Input } from "@/components/ui/input";
+import { uid } from "@/lib/date";
 import { ChevronLeft, ClipboardCheck, FileText, Maximize2, Minimize2, Plus, Paperclip } from "lucide-react";
 
 const ONGOING = ["ongoing", "halted"]; const DONE = ["finalbill", "complete"];
@@ -124,6 +126,13 @@ export function Projects({ c }: { c: string }) {
   const openCount = (o: Order) => S.tasks.filter((t) => t.order === o.id && !t.done).length;
   const list = [...groups[view]].sort((a, b) => (DONE.includes(a.status) ? DONE.indexOf(a.status) - DONE.indexOf(b.status) : 0) || openCount(b) - openCount(a) || a.title.localeCompare(b.title));
   const o = mine.find((x) => x.id === sel);
+  const [name, setName] = React.useState("");
+  const addProject = () => {
+    const title = name.trim(); if (!title) return;
+    const id = "o-" + uid();
+    update((S) => S.work.orders.unshift({ id, company: c, title, kind: "WO", status: "ongoing", created: new Date().toISOString() }));
+    setName(""); setView("on"); pick(id); toast("Project added. Open Details to add client, value and dates.");
+  };
   React.useEffect(() => { if (o && !groups[view].includes(o)) setView(DONE.includes(o.status) ? "done" : "on"); }, [sel]);
   if (focus && o) return <div className="fixed inset-0 z-50 overflow-hidden bg-background p-4 sm:p-6"><Canvas o={o} focus setFocus={setFocus} /></div>;
   return (
@@ -132,6 +141,10 @@ export function Projects({ c }: { c: string }) {
         <div className="flex rounded-lg bg-muted p-1 text-sm">
           {([["on", "Ongoing"], ["done", "Completed"]] as const).map(([v, l]) => <button key={v} onClick={() => setView(v)} className={cn("flex-1 rounded-md px-3 py-1.5 font-medium", view === v ? "bg-background shadow-sm" : "text-muted-foreground")}>{l} <span className="num opacity-60">{groups[v].length}</span></button>)}
         </div>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addProject(); }}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New project name…" aria-label="New project name" />
+          <Button type="submit" variant="brand" disabled={!name.trim()}><Plus />Add</Button>
+        </form>
         {view === "done" && <p className="px-1 text-xs text-muted-foreground">Finished on site. Closure work (final bill, retention, dues) lives here until it's done.</p>}
         <div className="space-y-2">
           {list.map((x) => { const n = openCount(x); const q1 = S.tasks.filter((t) => t.order === x.id && !t.done && quad(t) === 1).length; return (
@@ -139,7 +152,7 @@ export function Projects({ c }: { c: string }) {
               <div className="flex items-start gap-2"><span className="mr-auto text-sm font-medium leading-snug">{x.title}</span>{x.status !== "ongoing" && <span className={cn("shrink-0 rounded px-1 py-0.5 text-[10px] font-semibold", stTone[x.status])}>{stLabel(x.status)}</span>}</div>
               <div className="mt-1 flex gap-3 text-xs text-muted-foreground num">{x.client && <span className="truncate">{x.client}</span>}<span className={cn(n && "text-foreground")}>{n} open</span>{q1 > 0 && <span className="font-semibold text-q1">{q1} Q1</span>}</div>
             </button>); })}
-          {!list.length && <Empty>{view === "on" ? "No ongoing projects. Projects are your sales orders; win one in Sales." : "No completed projects waiting on closure."}</Empty>}
+          {!list.length && <Empty>{view === "on" ? "No ongoing projects yet. Type a name above to add one." : "No completed projects waiting on closure."}</Empty>}
         </div>
       </div>
       <div className={cn("min-w-0", !o && "hidden lg:block")}>
