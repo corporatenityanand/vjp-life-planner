@@ -5,6 +5,9 @@ import { Exercise, MUSCLES, exById } from "@/lib/model";
 import { uid } from "@/lib/date";
 import { LibEx, cap, ensureFromLib, imgUrl, libById, useLib } from "@/lib/exlib";
 import { openExDetail, useLibSearch } from "./ExLibrary";
+import { heat as heatOf, itemJoints, backHeavy } from "@/lib/anatomy";
+import { lazyR } from "@/lib/stale";
+const Anatomy3D = lazyR(() => import("./Anatomy3D"));
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,6 +92,18 @@ export function LoadSummary({ load }: { load: Record<string, number> }) {
 }
 
 /* ---------- builder ---------- */
+/** The 3D body in the builder: lights up what the picked exercises (plus any already in the workout) work. */
+function BuilderBody({ items }: { items: { ex: string; sets: number }[] }) {
+  const key = JSON.stringify(items);
+  const { heat } = React.useMemo(() => heatOf(S, items), [key]);
+  const joints = React.useMemo(() => [...new Set(items.flatMap((it) => itemJoints(S, it)))], [key]);
+  return (
+    <React.Suspense fallback={<MuscleMap load={muscleLoad(items)} className="mx-auto max-w-[280px]" />}>
+      <Anatomy3D heat={heat} joints={joints} back={backHeavy(heat)} className="h-[340px] lg:h-[420px]" />
+    </React.Suspense>);
+}
+
+
 export type BItem = { ex: string; sets: number; reps: string };
 export type BAction = { label: string; brand?: boolean; fn: (items: BItem[], name: string) => void };
 
@@ -163,7 +178,7 @@ export function WorkoutBuilder({ open, onClose, title, existing = [], actions, a
     <div className={cn("min-h-0 overflow-y-auto bg-muted/30 lg:border-l", step === "pick" && "hidden lg:block")}>
       <div className="space-y-4 p-4">
         {askName && <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Upper A" className="text-base font-semibold" aria-label="Workout name" />}
-        <MuscleMap load={load} className="mx-auto max-w-[280px]" />
+        <BuilderBody items={[...existing, ...picked]} />
         <LoadSummary load={load} />
         <div>
           <div className="mb-1.5 flex items-baseline text-xs font-medium uppercase tracking-wide text-muted-foreground"><span className="mr-auto">Picked ({picked.length})</span>{existing.length > 0 && <span className="normal-case tracking-normal">+ {existing.length} already in</span>}</div>
