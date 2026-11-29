@@ -5,7 +5,8 @@ import { Task, PlanScope, QLABEL, QSUB, quad, setQ, setDone, setDay, toSort, toP
 import { addDays, DOW, fmtDay, fmtShort, parseYmd, todayStr, weekDays, weekStart } from "@/lib/date";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { CompanyBadge, FnBadge, OrderBadge, qColor } from "./bits";
+import { qColor } from "./bits";
+import { AssetSelect, CompanySelect, FnSelect, ListSelect, OrderSelect } from "./pickers";
 import { setUI, useUI } from "./ui-state";
 import { ArrowLeft, Check, Inbox, SkipForward, Trash2, CalendarDays, Sparkles, CalendarRange, Sun } from "lucide-react";
 
@@ -25,17 +26,30 @@ export function PlanWizardButton({ className, label = "Sort & plan" }: { classNa
   return <Button variant="outline" className={className} onClick={openPlanWizard}><Sparkles />{label}{n > 0 && <span className="ml-0.5 rounded-full bg-brand px-1.5 text-[11px] font-bold text-black num">{n}</span>}</Button>;
 }
 
+/** Where the task belongs, as labelled fields he can fill in right here when something is missing. */
 function Context({ t }: { t: Task }) {
-  const a = t.asset ? S.personal?.assets.find((x) => x.id === t.asset) : undefined;
+  const work = isWorkTask(t);
+  const lead = t.lead ? (S.work.leads || []).find((x) => x.id === t.lead) : undefined;
+  const meet = t.meeting ? S.net.meetings.find((m) => m.id === t.meeting) : undefined;
+  const F = ({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) => <div className={cn("min-w-0 space-y-1", className)}><span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</span>{children}</div>;
+  const sel = "h-9 w-full text-[13px]";
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-      <CompanyBadge id={t.company} />
-      <OrderBadge id={t.order} />
-      <FnBadge fn={t.fn} />
-      {t.list && <FnBadge fn={t.list} />}
-      {a && <FnBadge fn={a.name} />}
-      {!isWorkTask(t) && !t.list && !a && <FnBadge fn="Personal" />}
-      {t.week && !t.date && <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium">Was for week of {fmtShort(t.week)}</span>}
+    <div className="mt-3 space-y-2">
+      <div className={"grid grid-cols-2 gap-2 sm:grid-cols-3"}>
+        <F label="Company" className="col-span-2 sm:col-span-1"><CompanySelect className={sel} value={t.company} onChange={(v) => update(() => { t.company = v; t.p = v || t.fn ? "fin" : t.p === "fin" ? "oth" : t.p; if (t.order && S.work.orders.find((o) => o.id === t.order)?.company !== v) t.order = null; })} /></F>
+        {work ? <>
+          <F label="Project"><OrderSelect className={sel} value={t.order} company={t.company} onChange={(v) => update(() => { t.order = v; const o = S.work.orders.find((x) => x.id === v); if (o) { t.company = o.company; t.p = "fin"; } })} /></F>
+          <F label="Function"><FnSelect className={sel} value={t.fn} onChange={(v) => update(() => { t.fn = v; if (v) t.p = "fin"; })} /></F>
+        </> : <>
+          <F label="List"><ListSelect className={sel} value={t.list} onChange={(v) => update(() => { t.list = v; })} /></F>
+          <F label="Asset"><AssetSelect className={sel} value={t.asset} onChange={(v) => update(() => { t.asset = v; })} /></F>
+        </>}
+      </div>
+      {(lead || meet || (t.week && !t.date)) && <div className="flex flex-wrap gap-1.5 text-[12px]">
+        {lead && <span className="rounded-md border border-dashed px-1.5 py-0.5">Lead: <b>{lead.title || "untitled"}</b>{lead.org ? ` · ${lead.org}` : ""}</span>}
+        {meet && <span className="rounded-md border border-dashed px-1.5 py-0.5">Meeting: <b>{meet.title}</b>{meet.date ? ` · ${fmtShort(meet.date)}` : ""}</span>}
+        {t.week && !t.date && <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium">Was for week of {fmtShort(t.week)}</span>}
+      </div>}
     </div>);
 }
 
@@ -152,6 +166,7 @@ export function PlanWizard() {
     if (!open || (step !== "sort" && step !== "plan")) return;
     const f = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("[role=listbox]") || (e.target as HTMLElement)?.closest?.("[role=combobox]")) return; // a picker is open or focused: its typing isn't a shortcut
       const k = e.key.toLowerCase();
       if (k === "backspace") { e.preventDefault(); back(); return; }
       if (k === "s") { skip(); return; }
