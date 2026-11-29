@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TaskSheet } from "@/components/TaskSheet";
 import { MeetingDialog } from "@/components/MeetingDialog";
+import { PlanWizard } from "@/components/PlanWizard";
 import { Dashboard } from "@/views/Dashboard";
 import { Today } from "@/views/Today";
 import { Week } from "@/views/Week";
@@ -91,6 +92,7 @@ export default function App() {
       </nav>
       <TaskSheet />
       <MeetingDialog />
+      <PlanWizard />
       <Toaster position="bottom-center" offset={84} toastOptions={{ className: "!bg-foreground !text-background !border-0" }} />
     </div>);
 }

@@ -330,3 +330,24 @@ export function shotStreak(days: Iterable<string>, today = todayStr()) {
   while (set.has(d)) { n++; d = addDays(d, -1); }
   return n;
 }
+
+/* ---------- Sort & plan wizard: rate unsorted tasks into the matrix, then give each a day ---------- */
+export type PlanScope = "all" | "work" | "life";
+export const isWorkTask = (t: Task) => t.p === "fin" || !!t.company || !!t.order;
+const inScope = (t: Task, scope: PlanScope) => scope === "all" || (scope === "work" ? isWorkTask(t) : !isWorkTask(t));
+/** Open tasks with no urgent/important rating yet. Repeating chores are left out: they come back every round. */
+export function toSort(S: State, scope: PlanScope = "all") {
+  const coIx = (t: Task) => { const i = S.work.companies.findIndex((c) => c.id === t.company); return i < 0 ? 99 : i; };
+  return S.tasks.filter((t) => !t.done && !rated(t) && !t.ref?.rep && inScope(t, scope))
+    .sort((a, b) => Number(isWorkTask(b)) - Number(isWorkTask(a)) || coIx(a) - coIx(b) || (a.order || "").localeCompare(b.order || "") || (a.created || "").localeCompare(b.created || ""));
+}
+/** Rated Q1–Q3 tasks with no day yet: backlog, this week's tray, or left over from an earlier week. Q4 (Later) waits. */
+export function toPlan(S: State, ws: string, scope: PlanScope = "all") {
+  return S.tasks.filter((t) => { const q = quad(t); return !t.done && !t.date && !!q && q <= 3 && (!t.week || t.week <= ws) && inScope(t, scope); })
+    .sort((a, b) => (quad(a) || 5) - (quad(b) || 5) || score(b) - score(a) || (a.created || "").localeCompare(b.created || ""));
+}
+/** Day for a task (null = no day). Moving a task to another day takes it out of that day's Top 3. */
+export function setDay(t: Task, d: string | null, ws: string | null = null) {
+  if (t.date !== d) t.top = 0;
+  t.date = d; t.week = d ? null : ws; if (!d) t.start = null;
+}

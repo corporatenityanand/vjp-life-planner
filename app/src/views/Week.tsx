@@ -12,6 +12,7 @@ import { CompanySelect } from "@/components/pickers";
 import { QuickAdd } from "@/components/QuickAdd";
 import { PlanPopover, TaskRow } from "@/components/TaskRow";
 import { setUI, useUI } from "@/components/ui-state";
+import { PlanWizardButton, openPlanWizard } from "@/components/PlanWizard";
 import { ChevronLeft, ChevronRight, Plus, Users, MapPin } from "lucide-react";
 
 const H0 = 7, H1 = 22, PX = 44; // calendar hours and pixels per hour
@@ -165,7 +166,7 @@ function Matrix({ tasks }: { tasks: Task[] }) {
           <CardHeader className="pb-1"><CardTitle className="flex items-baseline gap-2 text-sm">Q{n} · {QLABEL[n]}<span className="text-xs font-normal text-muted-foreground">{QSUB[n]}</span><span className="ml-auto text-xs font-normal text-muted-foreground num">{by[n].length}</span></CardTitle></CardHeader>
           <CardContent className="divide-y pb-2">{by[n].length ? by[n].sort((a, b) => (a.date || "z").localeCompare(b.date || "z")).map((t) => <TaskRow key={t.id} t={t} hide={["fn"]} />) : <div className="py-2 text-sm text-muted-foreground">Nothing here.</div>}</CardContent>
         </Card>))}
-      {by[0].length > 0 && <Card className="md:col-span-2"><CardHeader className="pb-1"><CardTitle className="text-sm">Not rated yet <span className="font-normal text-muted-foreground">tap “Rate” on each</span></CardTitle></CardHeader><CardContent className="divide-y pb-2">{by[0].map((t) => <TaskRow key={t.id} t={t} />)}</CardContent></Card>}
+      {by[0].length > 0 && <Card className="md:col-span-2"><CardHeader className="pb-1"><CardTitle className="flex items-center text-sm">Not rated yet <span className="ml-1 font-normal text-muted-foreground">tap “Rate” on each</span><Button size="xs" variant="brand" className="ml-auto" onClick={openPlanWizard}>Sort them one by one</Button></CardTitle></CardHeader><CardContent className="divide-y pb-2">{by[0].map((t) => <TaskRow key={t.id} t={t} />)}</CardContent></Card>}
     </div>);
 }
 
@@ -209,6 +210,7 @@ export function Week() {
           {ws !== weekStart(todayStr()) && <Button variant="outline" onClick={() => setUI({ week: weekStart(todayStr()) })}>This week</Button>}
           <Button variant="outline" size="icon" onClick={() => setUI({ week: addDays(ws, 7) })} aria-label="Next week"><ChevronRight /></Button>
         </div>
+        <PlanWizardButton />
         <Button variant="brand" onClick={() => setUI({ meeting: { company: co } })}><Plus />Meeting</Button>
       </PageHead>
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
