@@ -16,6 +16,7 @@ import { TaskRow } from "@/components/TaskRow";
 import { Docs } from "@/components/Docs";
 import { AssetSelect, ListSelect } from "@/components/pickers";
 import { setUI, useUI } from "@/components/ui-state";
+import { PlanWizardButton } from "@/components/PlanWizard";
 import { Bike, Car, Check, Home, MapPin, Package, Plus, Repeat as RepeatIcon, SkipForward, Trash2 } from "lucide-react";
 
 const KIND_ICON: Record<AssetKind, any> = { house: Home, property: MapPin, car: Car, bike: Bike, other: Package };
@@ -170,7 +171,7 @@ export function Personal() {
   const chips: [string, string, number][] = [["all", "All", openAll.length], ...P.lists.map((l) => [l, l, openAll.filter((t) => t.list === l).length] as [string, string, number])];
   return (
     <div className="min-w-0">
-      <PageHead title="Personal" sub="Your own errands and shopping, and the upkeep of your homes, land and vehicles." />
+      <PageHead title="Personal" sub="Your own errands and shopping, and the upkeep of your homes, land and vehicles."><PlanWizardButton /></PageHead>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">My list</CardTitle><CardDescription>Shopping, haircut, bank work. Anything here with a day shows up in Today.</CardDescription></CardHeader>

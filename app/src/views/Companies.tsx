@@ -15,6 +15,7 @@ import { CompanyDot, PageHead } from "@/components/bits";
 import { QuickAdd } from "@/components/QuickAdd";
 import { TaskRow } from "@/components/TaskRow";
 import { setUI, useUI } from "@/components/ui-state";
+import { PlanWizardButton } from "@/components/PlanWizard";
 import { ChevronLeft, ChevronRight, Settings2, X } from "lucide-react";
 import { Projects } from "./Projects";
 import { BillingTab, useAutoBilling } from "./BillingView";
@@ -166,6 +167,7 @@ export function Companies() {
   return (
     <div>
       <PageHead title={c ? c.name : "Companies"} sub={c ? "Pick a project to work its tasks by function, or see every function at once." : "Pick a company to work its projects, functions and goals."}>
+        <PlanWizardButton />
         <Button variant="outline" onClick={() => setSettings(!settings)}><Settings2 />Edit companies & functions</Button>
       </PageHead>
       <div className="mb-5 flex gap-1 overflow-x-auto border-b">
