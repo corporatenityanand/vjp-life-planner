@@ -181,6 +181,8 @@ function Studio({ start, onBack, onPlay }: { start: Routine; onBack: () => void;
 type Step = { i: number; set: number; side: "" | "Left" | "Right"; secs: number; mode: "timed" | "auto" | "manual"; reps?: string };
 const isCalm = (it: RItem) => libById(libIdOf(it.ex))?.c === "recovery";
 const restOf = (it: RItem) => it.rest ?? (S.gym.rest || 180);
+/** Target reps for set n: "10/5/3" gives one count per set, else the same count every set. */
+const repsAt = (it: RItem, set: number) => { const p = String(it.reps).split("/"); return parseInt(p[Math.min(set, p.length) - 1]) || null; };
 export function buildSteps(r: Routine): Step[] {
   const session = kindOf(r) === "session";
   return r.items.flatMap((it, i) => {
@@ -226,14 +228,14 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
   const prefill = (k: number) => {
     const s = steps[k]; if (!s || s.mode !== "manual" || !r) return;
     const it = r.items[s.i]; const prevHere = [...done.current.entries()].filter(([j]) => steps[j].i === s.i).pop()?.[1];
-    const last = lastFor(S, it.ex)?.sets[s.set - 1];
+    const last = it.warm ? undefined : lastFor(S, it.ex)?.sets[s.set - 1];
     const src = prevHere || last;
-    setWr({ w: src?.w != null ? String(src.w) : "", r: src?.r != null ? String(src.r) : String(parseInt(it.reps) || "") });
+    setWr({ w: src?.w != null ? String(src.w) : "", r: !it.warm && src?.r != null ? String(src.r) : String(repsAt(it, s.set) || "") });
   };
   const announce = (k: number, what: Ph) => {
     const s = steps[k], it = r!.items[s.i]; const nm = nameOf(it.ex);
     if (what === "ready") say(voice, `${s.set === 1 && !(s.side === "Right") && it.phase && (!k || r!.items[steps[k - 1].i].phase !== it.phase) ? it.phase + ". " : ""}Next: ${nm}${s.side ? `, ${s.side.toLowerCase()} side` : ""}`);
-    else if (s.mode === "manual") say(voice, `${nm}. Set ${s.set} of ${it.sets}. ${it.reps} reps.`);
+    else if (s.mode === "manual") say(voice, `${nm}${s.side ? `, ${s.side.toLowerCase()} side` : ""}. Set ${s.set} of ${it.sets}. ${repsAt(it, s.set) ?? it.reps} reps.`);
   };
   const go = (k: number, what?: Ph) => {
     if (!r) return;
@@ -255,6 +257,7 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
     const s = steps[k], nx = steps[k + 1];
     if (!nx) return go(k + 1);
     if (s.mode === "timed" && nx.i === s.i && s.side === "Left" && nx.side === "Right") { tone(880, 2); say(voice, "Switch sides."); setN(k + 1); setPh("work"); end.current = Date.now() + nx.secs * 1000 + 3000; setLeft(nx.secs + 3); return; }
+    if (s.mode === "manual" && nx.i === s.i && s.side === "Left" && nx.side === "Right") { tone(880, 2); return go(k + 1, "work"); } // both sides, then rest
     if (s.mode === "manual" && restOf(r!.items[s.i]) > 0) return rest(k);
     go(k + 1);
   };
@@ -291,7 +294,7 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
     if (done.current.size) {
       const w: Workout = { id: "w-" + uid(), start: started.current, end: new Date().toISOString(), name: r.name, routine: r.id || null,
         ex: r.items.map((it, i) => ({ id: uid(), ex: it.ex, target: targetText(it), sets: [...done.current.entries()].filter(([k]) => steps[k].i === i && steps[k].side !== "Right")
-          .map(([k, v]) => ({ w: v.w ?? null, r: v.r ?? (steps[k].mode === "timed" ? holdOf(it) : parseInt(it.reps) || null), done: true })) })).filter((e) => e.sets.length && exById(S, e.ex)) };
+          .map(([k, v]) => ({ w: v.w ?? null, r: v.r ?? (steps[k].mode === "timed" ? holdOf(it) : repsAt(it, steps[k].set)), done: true, ...(it.warm ? { warm: true } : {}) })) })).filter((e) => e.sets.length && exById(S, e.ex)) };
       update((S) => S.workouts.push(w)); toast(`Saved ${r.name}: ${done.current.size} sets and holds.`);
     }
     try { speechSynthesis.cancel(); } catch {}
@@ -340,7 +343,7 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
               </div>)}
             {st.mode === "manual" && ph === "work" ? (
               <div className="w-full space-y-3">
-                <div className="text-sm text-muted-foreground">Target {it.reps} reps · {mmss(elapsed)} in this set{cam && rule ? " · camera is counting" : ""}</div>
+                <div className="text-sm text-muted-foreground">Target {repsAt(it, st.set) ?? it.reps} reps{st.side ? ` · ${st.side.toLowerCase()} side` : ""}{it.warm ? " · warm-up" : ""} · {mmss(elapsed)} in this set{cam && rule ? " · camera is counting" : ""}</div>
                 <div className="flex items-center justify-center gap-2">
                   <label className="text-xs text-muted-foreground">kg<Input inputMode="decimal" type="number" step="any" value={wr.w} onChange={(e) => setWr({ ...wr, w: e.target.value })} className="mt-1 h-12 w-24 text-center text-xl num" /></label>
                   <label className="text-xs text-muted-foreground">reps<Input inputMode="numeric" type="number" value={wr.r} onChange={(e) => setWr({ ...wr, r: e.target.value })} className="mt-1 h-12 w-20 text-center text-xl num" /></label>
@@ -368,7 +371,7 @@ export function SessionPlayer({ r, onClose }: { r: Routine | null; onClose: () =
 /* ---------- starter sessions ---------- */
 // [library id, sets, seconds (a hold or timed block) or reps, options]. Gentle on the AC joint: no dips, upright rows,
 // wide-grip or overhead pressing, or cross-body stretches; presses are neutral-grip floor presses that stop the elbows at the floor.
-type TItem = [string, number, number | string, { side?: boolean; rest?: number; note?: string }?];
+type TItem = [string, number, number | string, { side?: boolean; rest?: number; note?: string; warm?: boolean }?];
 type Template = { id: string; name: string; blurb: string; phases: [string, TItem[]][] };
 export const SESSIONS: Template[] = [{
   id: "ac-full", name: "Full session · AC-friendly",
@@ -381,6 +384,34 @@ export const SESSIONS: Template[] = [{
     ["Meditation", [["vjp-box-breathing", 1, 180], ["vjp-meditation", 1, 300]]],
     ["Cool-down", [["Walking_Treadmill", 1, 180, { note: "Slow walk" }], ["Childs_Pose", 1, 45], ["vjp-pigeon", 1, 45, { side: true }], ["Hamstring_Stretch", 1, 30, { side: true }], ["Kneeling_Hip_Flexor", 1, 30, { side: true }]]],
   ],
+}, {
+  id: "day1-lower", name: "Day 1 (Mon) · Lower strength",
+  blurb: "AC-joint shoulder warm-up, 3 minutes of dynamic mobility, squat ramp-up, then heavy squats, single-leg and hamstring work. Workout block about 40 minutes. Shoulder note: take a wider grip than usual on the squat so the left shoulder isn't cranked back. If the bar still bothers the AC joint, swap to a dumbbell goblet squat (one 18 kg dumbbell at the chest, 3 x 12 with a 3-second descent) or a front squat with arms crossed.",
+  phases: [
+    ["Shoulder care", [
+      ["vjp-scap-wall-slide", 1, "10", { rest: 20, note: "Forearms on wall, slide up only as far as pain-free" }],
+      ["Band_Pull_Apart", 2, "15", { rest: 30, note: "Palms up. Squeeze shoulder blades, no shrugging" }],
+      ["External_Rotation_with_Band", 2, "15", { side: true, rest: 30, note: "Elbow at your side, towel between elbow and ribs" }],
+      ["vjp-prone-yt", 1, "8/8", { rest: 20, note: "Prone on the bench, thumbs up, no weight. 8 Y, then 8 T" }],
+      ["vjp-scap-pushup", 1, "10", { rest: 20, note: "On knees or against the wall. Only the shoulder blades move" }],
+      ["vjp-iso-wall-press", 3, 20, { rest: 20, note: "Left arm. About 50% effort, should feel easy" }],
+    ]],
+    ["Mobility", [
+      ["vjp-leg-swings", 1, 30, { side: true, note: "10 forward-back and 10 side to side" }],
+      ["Bodyweight_Squat", 1, "10", { rest: 0 }],
+      ["Worlds_Greatest_Stretch", 1, 30, { side: true, note: "4 per side" }],
+      ["vjp-cat-cow", 1, 40, { note: "8 slow rounds" }],
+    ]],
+    ["Strength", [
+      ["Barbell_Squat", 3, "10/5/3", { rest: 60, warm: true, note: "Ramp-up in the rack: empty bar x 10, about 50% x 5, about 70% x 3. Wider grip than usual" }],
+      ["Barbell_Squat", 4, "5", { rest: 165, note: "RIR 2 · rest 2.5-3 min · wider grip. Sore AC joint? Swap to goblet squat 18 kg 3 x 12 (3 s down) or a cross-arm front squat" }],
+      ["Romanian_Deadlift", 3, "8", { rest: 120, note: "RIR 2" }],
+      ["vjp-bulgarian-split-squat", 3, "8", { side: true, rest: 90, note: "RIR 2 · rear foot on the bench" }],
+      ["vjp-sl-hip-thrust", 3, "10", { side: true, rest: 60, note: "RIR 1-2 · shoulders on the bench" }],
+      ["vjp-sl-calf-raise", 3, "12", { side: true, rest: 60, note: "RIR 1 · hold a dumbbell" }],
+      ["Dead_Bug", 3, "16", { rest: 45, note: "Slow. 8 per side, alternating" }],
+    ]],
+  ],
 }];
 export async function addSession(t: Template) {
   await loadLib();
@@ -389,7 +420,7 @@ export async function addSession(t: Template) {
     out = S.gym.routines.find((r) => r.name === t.name);
     if (out) return;
     const items: RItem[] = t.phases.flatMap(([phase, list]) => list.flatMap(([id, sets, amt, o]) => { const x = libById(id); if (!x) return []; const ex = ensureFromLib(S, x);
-      return [{ ex, sets, phase, ...(typeof amt === "number" ? { hold: amt, reps: amt + "s" } : { reps: amt }), ...(o?.side ? { side: true } : {}), ...(o?.rest != null ? { rest: o.rest } : {}), ...(o?.note ? { note: o.note } : {}) }]; }));
+      return [{ ex, sets, phase, ...(typeof amt === "number" ? { hold: amt, reps: amt + "s" } : { reps: amt }), ...(o?.side ? { side: true } : {}), ...(o?.rest != null ? { rest: o.rest } : {}), ...(o?.note ? { note: o.note } : {}), ...(o?.warm ? { warm: true } : {}) }]; }));
     out = { id: "r-" + uid(), name: t.name, kind: "session", items, note: t.blurb, updated: new Date().toISOString() };
     S.gym.routines.unshift(out);
   });
