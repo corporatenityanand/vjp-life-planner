@@ -53,8 +53,9 @@ export type WSet = { w?: number | null; r?: number | null; done?: boolean; warm?
 export type WEx = { id: string; ex: string; sets: WSet[]; note?: string; target?: string; rest?: number };
 export type Workout = { id: string; start: string; end?: string | null; name: string; routine?: string | null; ex: WEx[]; notes?: string };
 /** A routine step. hold = seconds per set for holds and stretches; side = do it on each side; rest = seconds after each set.
+ *  warm = ramp-up sets, logged as warm-up so they stay out of PRs and volume. reps may list one count per set ("10/5/3").
  *  mus / jt = his own edit of the muscles and joints it works (else they come from the exercise library, see lib/anatomy.ts). */
-export type RItem = { ex: string; sets: number; reps: string; hold?: number; side?: boolean; rest?: number; mus?: { p: string[]; s: string[] }; jt?: string[]; note?: string; phase?: string };
+export type RItem = { ex: string; sets: number; reps: string; hold?: number; side?: boolean; rest?: number; mus?: { p: string[]; s: string[] }; jt?: string[]; note?: string; phase?: string; warm?: boolean };
 /** kind: "stretch" routines play as a guided hold timer in Workouts; others are logged set by set. */
 /** kind "session": one guided run from warm-up to cool-down, each step tagged with a `phase` (see PHASES). */
 export type Routine = { id: string; name: string; items: RItem[]; note?: string; kind?: "workout" | "stretch" | "session"; updated?: string };
@@ -206,7 +207,7 @@ export const exById = (S: State, id: string) => S.gym.exercises.find((e) => e.id
 export function lastFor(S: State, exId: string, before?: string) {
   const ws = S.workouts.filter((w) => w.end && (!before || w.start < before) && w.ex.some((e) => e.ex === exId)).sort((a, b) => b.start.localeCompare(a.start));
   const w = ws[0]; if (!w) return null;
-  return { w, sets: w.ex.find((e) => e.ex === exId)!.sets.filter((s) => s.done && !s.warm) };
+  return { w, sets: w.ex.filter((e) => e.ex === exId).flatMap((e) => e.sets).filter((s) => s.done && !s.warm) }; // all its blocks, e.g. ramp-up + working sets
 }
 export const volume = (w: Workout) => w.ex.reduce((n, e) => n + e.sets.reduce((m, s) => m + (s.done && !s.warm ? (s.w || 0) * (s.r || 0) : 0), 0), 0);
 export const doneSets = (w: Workout) => w.ex.reduce((n, e) => n + e.sets.filter((s) => s.done && !s.warm).length, 0);

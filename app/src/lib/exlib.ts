@@ -1,4 +1,4 @@
-// Exercise library: about 2,040 exercises, including 51 "vjp-…" entries written for this app (holds, mobility, bands).
+// Exercise library: about 2,050 exercises, including 60 "vjp-…" entries written for this app (holds, mobility, bands).
 // Base: 876 from free-exercise-db (public domain, Unlicense, with photos) plus 1,117 from
 // exercises-dataset by Hasan Emir Yıldırım (MIT, data only, ids "hx-…"; its GIFs are © Gym visual and not used). See data/NOTICE.md.
 // Bundled as a lazy chunk; images are served from the project's GitHub repo.
